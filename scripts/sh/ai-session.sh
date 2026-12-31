@@ -18,8 +18,28 @@ for label in "$polaris" "$sirius" "$vega" "$rigel" "$nash"; do
     seen="$seen$key "
 done
 
-sirius_scope='Go domain, use cases and ports'
-vega_scope='Go adapters, persistence, infrastructure and integrations'
+sirius_scope='Elixir backend: domain modules, OTP processes, persistence, APIs and configuration'
+# Vega is the frontend engineer when the project has a web interface. Phoenix
+# generates a components directory only for HTML and LiveView applications.
+# AI_VEGA_SCOPE=frontend or backend overrides the detection.
+vega_mode=${AI_VEGA_SCOPE:-}
+if [ -z "$vega_mode" ]; then
+    vega_mode=backend
+    for dir in lib/*_web/components apps/*/lib/*_web/components; do
+        [ ! -d "$dir" ] || vega_mode=frontend
+    done
+fi
+case "$vega_mode" in
+    frontend)
+        vega_agent=frontend-implementer
+        vega_scope='Web interface: LiveView, components, templates, assets, accessibility and their tests' ;;
+    backend)
+        # Without a web interface Vega is a second backend writer
+        vega_agent=elixir-implementer
+        sirius_scope='Elixir domain modules, OTP processes and behaviours'
+        vega_scope='Elixir adapters, persistence, infrastructure and integrations' ;;
+    *) fail "AI_VEGA_SCOPE accepts frontend or backend." ;;
+esac
 roster="Local session roles: lead=$polaris, $sirius ($sirius_scope), $vega ($vega_scope), QA=$rigel, code review=$nash."
 case "${1:-}" in
     polaris)
@@ -31,8 +51,8 @@ $nash has no open session, use the native code-reviewer once. If discovery or
 delivery is uncertain, verify before retrying. Never request both for the same review.
 Resolve blockers and run /validate. Keep simple requests direct.
 Never dispatch the same task to a session and a subagent. Only publish with explicit approval." ;;
-    sirius) name=$sirius; agent=go-implementer; scope=$sirius_scope ;;
-    vega)   name=$vega; agent=go-implementer; scope=$vega_scope ;;
+    sirius) name=$sirius; agent=elixir-implementer; scope=$sirius_scope ;;
+    vega)   name=$vega; agent=$vega_agent; scope=$vega_scope ;;
     nash)   name=$nash; agent=code-reviewer ;;
     rigel)  name=$rigel; agent=qa ;;
     *) fail "Unknown profile." ;;
@@ -51,7 +71,7 @@ elif [ "$agent" = qa ]; then
     role="You are $name, the QA engineer. Verify the integrated behavior against the
 acceptance criteria. Run relevant functional, integration, regression and end-to-end
 checks with existing tools and disposable test data. Cover failure and edge cases.
-Check relevant API behavior, persistence and integration failures.
+Check relevant API and interface behavior, process restarts, persistence and integration failures.
 Report the QA ID, revision, expected and observed results, steps to reproduce and
 evidence per criterion. Mark each passed, failed, blocked or skipped with reasons.
 Never infer success from code inspection. Leave code review to the reviewer.

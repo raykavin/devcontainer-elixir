@@ -8,15 +8,14 @@ const source = read('workflows/orchestrated-run.js')
 const body = source.replace(/^export const meta = \{[\s\S]*?^\}\s*/m, '')
 const AsyncFunction = (async () => {}).constructor
 const execute = new AsyncFunction('args', 'agent', 'parallel', body)
-const fullstack = fs.existsSync(path.join(__dirname, '../agents/react-implementer.md'))
 const base = 'a'.repeat(40)
-const file = fullstack ? 'backend/internal/a.go' : 'internal/a.go'
-const other = fullstack ? 'frontend/src/B.tsx' : 'internal/b.go'
+const file = 'lib/my_app/a.ex'
+const other = 'lib/my_app_web/live/b_live.ex'
 const task = (id, role, file) => ({ id, role, task: 'Implement owned file', paths: [file] })
-const first = task('a', 'go', file)
-const second = task('b', fullstack ? 'react' : 'go', other)
+const first = task('a', 'elixir', file)
+const second = task('b', 'frontend', other)
 const workers = { mode: 'workers', scope: 'feature', base, approved: true, tasks: [first, second] }
-const review = { mode: 'review', scope: 'current diff', security: true, ...(fullstack ? { ui: true } : {}) }
+const review = { mode: 'review', scope: 'current diff', security: true }
 const compare = { mode: 'compare', scope: 'bug', hypotheses: ['race', 'invalid input'] }
 const pipeline = { mode: 'pipeline', scope: 'inspect flow' }
 
@@ -52,7 +51,7 @@ async function run(input, responses = {}, omit = -1) {
 
 test('project roles and worktree base are available in this template', () => {
   assert.equal(JSON.parse(read('settings.json')).worktree.baseRef, 'head')
-  for (const name of ['go-implementer', ...(fullstack ? ['react-implementer'] : [])]) {
+  for (const name of ['elixir-implementer', 'frontend-implementer']) {
     assert.match(read('agents/' + name + '.md'), /^isolation: worktree$/m)
     assert.match(read('agents/' + name + '.md'), /^disallowedTools: Agent$/m)
   }
@@ -68,19 +67,18 @@ test('write options of pre-approved commands still ask first', () => {
   // ask takes precedence over allow, so read-only agents cannot write through these silently.
   const { allow, ask } = JSON.parse(read('settings.json')).permissions
   const guards = {
-    'Bash(go env *)': ['Bash(go env *-w*)', 'Bash(go env *-u*)'],
-    'Bash(gofmt -l *)': ['Bash(gofmt *-w*)'],
-    'Bash(go build *)': ['Bash(go build *-o*)'],
-    'Bash(go test *)': ['Bash(go test *-o*)', 'Bash(go test *profile*)', 'Bash(go test *-trace*)'],
-    'Bash(golangci-lint run *)': ['Bash(golangci-lint run *--fix*)'],
-    'Bash(pnpm exec eslint *)': ['Bash(pnpm exec eslint *--fix*)'],
-    'Bash(pnpm run lint *)': ['Bash(pnpm run lint *--fix*)'],
-    'Bash(npm run lint *)': ['Bash(npm run lint *--fix*)'],
+    'Bash(mix test *)': ['Bash(mix test *--export-coverage*)'],
+    'Bash(mix credo *)': ['Bash(mix credo gen*)'],
+    'Bash(mix sobelow *)': ['Bash(mix sobelow *--mark-skip*)', 'Bash(mix sobelow *--save-config*)', 'Bash(mix sobelow *--out*)'],
+    'Bash(mix hex.audit *)': ['Bash(mix hex.audit *--output*)'],
+    'Bash(mix deps.tree *)': ['Bash(mix deps.tree *--format*)'],
+    'Bash(mix xref *)': ['Bash(mix xref *--output*)', 'Bash(mix xref *--format*)'],
     'Bash(git diff *)': ['Bash(git diff *--output*)'],
     'Bash(git log *)': ['Bash(git log *--output*)'],
     'Bash(git show *)': ['Bash(git show *--output*)'],
   }
   for (const [rule, needed] of Object.entries(guards)) {
+    assert.ok(!allow.includes('Bash(mix format *)'), 'formatting writes files')
     if (allow.includes(rule)) for (const guard of needed) assert.ok(ask.includes(guard), rule + ' needs ' + guard)
   }
 })
@@ -102,13 +100,12 @@ test('runtime notices before the JSON payload keep the report and its status', a
 test('only selected reviews run, with Opus reserved for security and one synthesis', async () => {
   const { result, calls, peak } = await run(review)
   assert.equal(result.status, 'results-received')
-  assert.equal(peak, fullstack ? 3 : 2)
-  assert.deepEqual(calls.map(c => c.agentType), ['code-reviewer', 'security-auditor',
-    ...(fullstack ? ['ui-reviewer'] : []), 'evidence-analyst'])
+  assert.equal(peak, 2)
+  assert.deepEqual(calls.map(c => c.agentType), ['code-reviewer', 'security-auditor', 'evidence-analyst'])
   assert.equal(calls[1].model, 'opus')
   assert.equal(calls.at(-1).label, 'reconcile')
   assert.equal(result.summaryStatus, 'received')
-  const minimal = await run({ ...review, security: false, ui: false })
+  const minimal = await run({ ...review, security: false })
   assert.deepEqual(minimal.calls.map(c => c.label), ['code'])
 })
 
@@ -137,7 +134,7 @@ test('independent writers receive separate paths, the baseline and isolated work
   const { calls, peak, result } = await run(workers)
   assert.equal(peak, 2)
   assert.equal(result.status, 'results-received')
-  assert.deepEqual(calls.map(c => c.agentType), ['go-implementer', second.role + '-implementer'])
+  assert.deepEqual(calls.map(c => c.agentType), ['elixir-implementer', 'frontend-implementer'])
   calls.forEach((c, i) => {
     assert.equal(c.isolation, 'worktree')
     assert.ok(c.prompt.includes('Handoff ID: ' + c.label))
@@ -225,19 +222,20 @@ const invalid = {
   'branch name': { ...workers, base: 'main' }, 'non-string SHA': { ...workers, base: [base] },
   'no workers': { ...workers, tasks: [] }, 'three writers': { ...workers, tasks: [first, second, first] },
   'duplicate IDs': { ...workers, tasks: [first, { ...second, id: first.id }] },
-  'same path': { ...workers, tasks: [first, task('b', 'go', file)] },
-  'case overlap': { ...workers, tasks: [first, task('b', 'go', file.replace('a.go', 'A.go'))] },
-  'nested path': { ...workers, tasks: [first, task('b', 'go', file + '/nested.go')] },
-  'invalid role': { ...workers, tasks: [task('a', 'react', file)] },
+  'same path': { ...workers, tasks: [first, task('b', 'elixir', file)] },
+  'case overlap': { ...workers, tasks: [first, task('b', 'elixir', file.replace('a.ex', 'A.ex'))] },
+  'nested path': { ...workers, tasks: [first, task('b', 'elixir', file + '/nested.ex')] },
+  'invalid role': { ...workers, tasks: [task('a', 'go', file)] },
+  'frontend owns no domain code': { ...workers, tasks: [task('a', 'frontend', file)] },
+  'frontend owns no router': { ...workers, tasks: [task('a', 'frontend', 'lib/my_app_web/router.ex')] },
   'no security choice': { ...review, security: undefined },
-  'wrong UI choice': { ...review, ui: fullstack ? undefined : true },
   'equivalent hypotheses': { ...compare, hypotheses: ['Race', ' race '] },
   'too few hypotheses': { ...compare, hypotheses: ['race'] },
   'too many hypotheses': { ...compare, hypotheses: ['a', 'b', 'c', 'd'] },
 }
-for (const unsafe of ['../secret', '.env', '/etc/hosts', 'Makefile', 'frontend/src/A.tsx',
-  file + '/../other.go', file + '/.env.go', file + '/vendor/x.go', file + '/x.sh']) {
-  invalid['unsafe path ' + unsafe] = { ...workers, tasks: [first, task('b', 'go', unsafe)] }
+for (const unsafe of ['../secret', '.env', '/etc/hosts', 'Makefile', 'mix.exs', 'config/runtime.exs', 'priv/repo/x.exs',
+  'deps/jason/lib/jason.ex', file + '/../other.ex', file + '/.env.ex', file + '/deps/x.ex', file + '/x.sh']) {
+  invalid['unsafe path ' + unsafe] = { ...workers, tasks: [first, task('b', 'elixir', unsafe)] }
 }
 for (const [reason, input] of Object.entries(invalid)) {
   test('reject before any calls: ' + reason, async () => {
@@ -246,3 +244,14 @@ for (const [reason, input] of Object.entries(invalid)) {
     assert.equal(calls.length, 0)
   })
 }
+
+test('umbrella applications, tests, templates and assets have an owner role', async () => {
+  for (const [role, owned] of [
+    ['elixir', 'apps/core/lib/core/a.ex'], ['elixir', 'test/my_app/a_test.exs'],
+    ['frontend', 'apps/site_web/lib/site_web/components/layouts/root.html.heex'],
+    ['frontend', 'test/my_app_web/live/b_live_test.exs'], ['frontend', 'assets/js/hooks/chart.js'],
+  ]) {
+    const { calls } = await run({ ...workers, tasks: [task('a', role, owned)] })
+    assert.deepEqual(calls.map(c => c.agentType), [role + '-implementer'], owned)
+  }
+})

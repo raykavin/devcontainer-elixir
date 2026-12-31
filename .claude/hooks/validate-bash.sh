@@ -32,12 +32,9 @@ if has '(^|[[:space:]])--no-verify([^[:alnum:]-]|$)'; then
   block "skipping Git hooks (--no-verify) is not allowed; fix the failing check instead."
 fi
 
-# Persistent caches: Go modules/tools and Claude Code state (named volumes)
-if has 'go[[:space:]]+clean([[:space:]][^;&|]*)?[[:space:]]-modcache'; then
-  block "'go clean -modcache' wipes the persistent /go/pkg module cache."
-fi
-if has '(^|[;&|[:space:]"])rm[[:space:]][^;&|]*(/go/(pkg|bin)|(~|\$HOME|\$\{HOME\}|/home/[^/[:space:]]+)/\.claude)([/[:space:]"]|$)'; then
-  block "deleting /go/pkg, /go/bin or ~/.claude (persistent caches and Claude credentials) is not allowed."
+# Persistent caches: Mix archives, PLTs, Hex packages and Claude Code state (named volumes)
+if has '(^|[;&|[:space:]"])rm[[:space:]][^;&|]*((~|\$HOME|\$\{HOME\}|/home/[^/[:space:]]+)/\.(mix|hex|claude)|\$\{?MIX_HOME\}?)([/[:space:]"]|$)'; then
+  block "deleting ~/.mix, ~/.hex or ~/.claude (persistent caches and Claude credentials) is not allowed."
 fi
 
 # Repository history
@@ -45,13 +42,13 @@ if has '(^|[;&|[:space:]"])rm[[:space:]][^;&|]*(^|[[:space:]])(\./)?\.git([/[:sp
   block "deleting the .git directory is not allowed."
 fi
 
-# Local secret files (gitignored): env files and real configs, not *.example.*
+# Local secret files (gitignored): env files and *.secret.exs, not *.example
 secret_reads="$(printf '%s\n' "$cmd" \
   | grep -Eo '(^|[;&|[:space:]"])(cat|less|more|head|tail|bat|nl|strings|xxd|od|base64)[[:space:]][^;&|]*' \
-  | grep -Eo '[^[:space:]"]*(\.env(\.[[:alnum:]_-]+)?|configs/[[:alnum:]_.-]+\.ya?ml)([^[:alnum:]_.-]|$)' \
+  | grep -Eo '[^[:space:]"]*(\.env(\.[[:alnum:]_-]+)?|config/[[:alnum:]_.-]+\.secret\.exs)([^[:alnum:]_.-]|$)' \
   | grep -v '\.example' || true)"
 if [ -n "$secret_reads" ]; then
-  block "printing local secret files (.env*, configs/*.yml) is not allowed; use the *.example.* files to learn their structure."
+  block "printing local secret files (.env*, config/*.secret.exs) is not allowed; use .env.example and config/runtime.exs to learn their structure."
 fi
 
 exit 0

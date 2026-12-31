@@ -10,10 +10,9 @@ const { join, resolve } = require('node:path')
 const fs = require('node:fs')
 const run = require('node:util').promisify(execFile)
 const src = resolve(__dirname, '..', '..')
-const react = fs.existsSync(join(src, 'agents/react-implementer.md'))
 const tasks = [
-  { id: 'a', role: 'go', task: 'First fixture', paths: [react ? 'backend/internal/one.go' : 'internal/one.go'] },
-  { id: 'b', role: react ? 'react' : 'go', task: 'Second fixture', paths: [react ? 'frontend/src/Two.tsx' : 'internal/two.go'] },
+  { id: 'a', role: 'elixir', task: 'First fixture', paths: ['lib/my_app/one.ex'] },
+  { id: 'b', role: 'frontend', task: 'Second fixture', paths: ['lib/my_app_web/live/two_live.ex'] },
 ]
 
 // Emit one Messages API content block. The fixture chooses every action,
@@ -57,7 +56,7 @@ for (const mode of ['workers', 'pipeline', 'compare', 'review', 'mesh', 'hierarc
     git('switch', '-qc', 'fixture')
     commit()
     const base = git('rev-parse', 'HEAD')
-    const args = { mode, base, tasks, scope: 'fixture', approved: true, security: true, ui: react,
+    const args = { mode, base, tasks, scope: 'fixture', approved: true, security: true,
       hypotheses: ['race', 'stale config'] }
     const sent = new Set()
     let nativeReviews = 0
@@ -91,14 +90,14 @@ for (const mode of ['workers', 'pipeline', 'compare', 'review', 'mesh', 'hierarc
       if ((mode === 'workers' || mode === 'sessions') && !tools.includes('Workflow') && tools.includes('Write')) {
         const task = tasks.find(t => messages.includes(t.paths[0]))
         if (task && !sent.has(task.id)) return call(task.id, 'Write', {
-          file_path: task.paths[0], content: task.role === 'go' ? 'package internal\n' : 'export const marker = true\n',
+          file_path: task.paths[0], content: 'defmodule Marker do\nend\n',
         })
       }
       if (mode === 'hierarchical') {
         const lead = !main && messages.includes('fixture-receiver') && tools.includes('Agent')
         // The lead first asks for a writer, which the delegation hook must refuse.
         if (lead && !sent.has('writer'))
-          return call('writer', 'Agent', { subagent_type: react ? 'react-implementer' : 'go-implementer',
+          return call('writer', 'Agent', { subagent_type: 'elixir-implementer',
             prompt: 'fixture-writer', description: 'Attempt a writer child' })
         if (lead) {
           const refusal = request.messages.flatMap(m => Array.isArray(m.content) ? m.content : [])
@@ -127,7 +126,7 @@ for (const mode of ['workers', 'pipeline', 'compare', 'review', 'mesh', 'hierarc
       if (!taskId) return { type: 'text', text: 'Synthetic response.' }
       // Quoted permissions exercise the runtime notice parser on affected CLIs.
       const evidence = mode === 'review'
-        ? ['Checked .claude/settings.json:1 "permissions": {"allow": ["Bash(go test *)"], "deny": ["Read(./.env)"]}.']
+        ? ['Checked .claude/settings.json:1 "permissions": {"allow": ["Bash(mix test *)"], "deny": ["Read(./.env)"]}.']
         : ['Synthetic evidence from .claude/settings.json:1']
       const data = { taskId, status: 'done', evidence, risks: [] }
       if (mode === 'workers' || mode === 'sessions') {
@@ -224,7 +223,7 @@ exec claude -p "$REQUEST" --verbose --output-format stream-json --strict-mcp-con
     const { result, agentCount } = JSON.parse(fs.readFileSync(end.output_file, 'utf8'))
     assert.equal(result.status, 'results-received')
     assert.equal(result.validated, false)
-    assert.equal(agentCount, { workers: 2, pipeline: 2, compare: 3, review: react ? 4 : 3 }[mode])
+    assert.equal(agentCount, { workers: 2, pipeline: 2, compare: 3, review: 3 }[mode])
     if (mode === 'review' && !result.results.some(r => r.report?.startsWith('[harness:')))
       t.diagnostic('This CLI added no notice to the reports; the notice path was not exercised.')
     if (mode !== 'workers') return

@@ -7,7 +7,6 @@ const { join } = require('node:path')
 const { tmpdir } = require('node:os')
 
 const project = join(__dirname, '../..')
-const react = fs.existsSync(join(project, '.claude/agents/react-implementer.md'))
 
 function fixture(t) {
   const home = fs.mkdtempSync(join(tmpdir(), 'session profiles-'))
@@ -18,7 +17,7 @@ function fixture(t) {
   for (const file of ['Makefile', 'scripts/sh/ai-session.sh'])
     fs.copyFileSync(join(project, file), join(cwd, file))
   fs.writeFileSync(join(home, 'claude'), `#!/bin/sh
-printf '%s\\0' "$@" "react=$AI_REACT_SESSION"
+printf '%s\\0' "$@"
 exit "$TEST_EXIT"
 `, { mode: 0o755 })
   const git = (...args) => execFileSync('git', args, { cwd, env })
@@ -37,18 +36,23 @@ exit "$TEST_EXIT"
     git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
       'commit', '-qm', 'fixture', '--allow-empty')
   }
-  return { args, launch, commit }
+  // Phoenix generates this directory only for projects with HTML pages
+  function webInterface(dir = 'lib/my_app_web/components') {
+    fs.mkdirSync(join(cwd, dir), { recursive: true })
+  }
+  return { args, launch, commit, webInterface }
 }
 
 test('make ai stays unchanged and named profiles propagate CLI failures', t => {
   const { args, launch } = fixture(t)
-  assert.deepEqual(args('ai'), ['--model', 'sonnet', '--advisor', 'opus', 'react='])
+  assert.deepEqual(args('ai'), ['--model', 'sonnet', '--advisor', 'opus'])
   assert.notEqual(launch('ai-polaris', { TEST_EXIT: '7' }).status, 0)
 })
 
 test('only the lead coordinates, only writers get a worktree and edit tools', t => {
-  const { args, commit } = fixture(t)
+  const { args, commit, webInterface } = fixture(t)
   commit()
+  webInterface()
   for (const name of ['Polaris', 'Sirius', 'Vega', 'Rigel', 'Nash']) {
     const argv = args('ai-' + name.toLowerCase())
     const flag = key => argv[argv.indexOf(key) + 1]
@@ -57,7 +61,6 @@ test('only the lead coordinates, only writers get a worktree and edit tools', t 
     assert.equal(argv.filter(arg => arg === '--name').length, 1)
     assert.equal(argv.includes('--worktree'), writer)
     assert.equal(argv.includes('--advisor'), name === 'Polaris')
-    assert.equal(argv.includes('react=1'), react && name === 'Vega')
     const prompt = flag('--append-system-prompt')
     if (name === 'Polaris') {
       assert.match(prompt, /\/orchestrate sessions/)
@@ -69,13 +72,28 @@ test('only the lead coordinates, only writers get a worktree and edit tools', t 
     for (const tool of ['Agent', 'Task', 'Workflow']) assert.ok(!tools.includes(tool))
     for (const tool of ['Edit', 'Write']) assert.equal(tools.includes(tool), writer)
     if (writer) {
-      const agent = react && name === 'Vega' ? 'react-implementer' : 'go-implementer'
+      const agent = name === 'Vega' ? 'frontend-implementer' : 'elixir-implementer'
       assert.ok(prompt.includes('.claude/agents/' + agent + '.md'))
-      assert.match(prompt, name === 'Sirius' ? /You own Go/ : react ? /You own React/ : /You own Go adapters/)
+      assert.match(prompt, name === 'Sirius' ? /You own Elixir backend/ : /You own Web interface/)
     } else {
       assert.equal(flag('--disallowedTools'), 'mcp__*')
     }
   }
+})
+
+test('Vega follows the project: frontend with a web interface, second backend writer without', t => {
+  const { args, launch, commit, webInterface } = fixture(t)
+  commit()
+  const scope = overrides => {
+    const argv = args('ai-vega', overrides)
+    return argv[argv.indexOf('--append-system-prompt') + 1]
+  }
+  assert.match(scope(), /You own Elixir adapters[\s\S]*elixir-implementer\.md/)
+  assert.match(scope({ AI_VEGA_SCOPE: 'frontend' }), /You own Web interface[\s\S]*frontend-implementer\.md/)
+  webInterface('apps/site_web/lib/site_web/components')
+  assert.match(scope(), /You own Web interface/)
+  assert.match(scope({ AI_VEGA_SCOPE: 'backend' }), /You own Elixir adapters/)
+  assert.notEqual(launch('ai-vega', { AI_VEGA_SCOPE: 'other' }).status, 0)
 })
 
 test('Nash reviews the diff while Rigel verifies acceptance criteria', t => {

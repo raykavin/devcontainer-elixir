@@ -3,18 +3,23 @@ export const meta = {
   description: 'Dispatch isolated workers, review changes, compare hypotheses or run a two-stage investigation. Return evidence for coordinator verification.',
 }
 
-const fullstack = false
 const invalid = reason => ({ status: 'invalid-input', reason, results: [], validated: false })
 const text = (value, limit) => typeof value === 'string' && value.trim() && value.length <= limit
 
 // Only allow exact source files. Ownership here is a planning guard, not a sandbox.
+// Paths may start with apps/<app>/ in an umbrella project.
 function ownedPath(role, path) {
   if (!text(path, 240) || !/^[A-Za-z0-9_./-]+$/.test(path)) return false
   if (path.split('/').some(part => !part || part.startsWith('.') ||
-      ['vendor', 'node_modules', 'build', 'dist'].includes(part))) return false
-  if (role === 'react') return fullstack && /^frontend\/src\/.+\.(tsx?|css)$/.test(path)
-  if (role !== 'go') return false
-  return fullstack ? /^backend\/(cmd|internal)\/.+\.go$/.test(path) : /^(cmd|internal)\/.+\.go$/.test(path)
+      ['deps', '_build', 'vendor', 'node_modules', 'build', 'dist'].includes(part))) return false
+  const local = path.replace(/^apps\/[a-z][a-z0-9_]*\//, '')
+  if (role === 'elixir') return /^(lib|test)\/.+\.exs?$/.test(local)
+  if (role !== 'frontend') return false
+  // The router, endpoint and telemetry are shared contracts: backend or coordinator.
+  if (/^lib\/[a-z0-9_]+_web\/(router|endpoint|telemetry)\.ex$/.test(local)) return false
+  return /^lib\/[a-z0-9_]+_web\/.+\.(ex|heex)$/.test(local) ||
+    /^test\/[a-z0-9_]+_web\/.+\.exs$/.test(local) ||
+    /^assets\/(js|css)\/.+\.(js|ts|css)$/.test(local)
 }
 
 function reader(id, type, prompt, model = 'sonnet') {
@@ -120,11 +125,9 @@ if (mode === 'workers') {
     })
   }
 } else if (mode === 'review') {
-  if (typeof args.security !== 'boolean' || (fullstack ? typeof args.ui !== 'boolean' : args.ui !== undefined && args.ui !== false))
-    return invalid('Select security coverage explicitly and UI coverage for React.')
+  if (typeof args.security !== 'boolean') return invalid('Select security coverage explicitly.')
   tasks.push(reader('code', 'code-reviewer', 'Review the requested revision or scope. ' + scope))
   if (args.security) tasks.push(reader('security', 'security-auditor', 'Audit without exposing secrets. ' + scope, 'opus'))
-  if (args.ui) tasks.push(reader('ui', 'ui-reviewer', 'Review UI and accessibility. ' + scope))
 } else if (mode === 'compare' || mode === 'swarm') {
   const items = args.hypotheses
   if (!Array.isArray(items) || items.length < 2 || items.length > 3 ||
