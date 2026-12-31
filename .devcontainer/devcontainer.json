@@ -1,18 +1,21 @@
 {
-    "name": "my-app DevContainer (Go)",
+    "name": "my-app DevContainer (Elixir)",
     "workspaceFolder": "/workspaces/app",
     "dockerComposeFile": [
         "docker-compose.yml"
     ],
     "service": "workspace",
     "remoteUser": "vscode",
-    // Personal values (Git identity, tokens, Go proxy, MCP credentials) are
+    // Personal values (Git identity, tokens, MCP credentials) are
     // loaded from .devcontainer/.env.local by docker-compose.yml (env_file).
     // Do not declare them here: containerEnv overrides env_file.
     "containerEnv": {
         // Keeps ~/.claude.json (onboarding, trusted folders, MCP approvals)
         // inside the persistent claude_code volume mounted at ~/.claude
         "CLAUDE_CONFIG_DIR": "/home/vscode/.claude",
+        // Optional Phoenix project generator (phx_new) installed by make
+        // setup-elixir. Managed by make init-project; "true" or "false"
+        "ELIXIR_INSTALL_PHOENIX": "false",
         // Optional AI tooling installed by .devcontainer/setup/ai.sh.
         // Managed by make init-ai; accepted values: "true" or "false"
         "AI_INSTALL_CLAUDE": "true",
@@ -22,11 +25,11 @@
         "AI_ADDONS": "ponytail grill-me caveman agent-browser find-skills"
     },
     "forwardPorts": [
-        3000
+        4000
     ],
     "portsAttributes": {
-        "3000": {
-            "label": "Backend (Go API)",
+        "4000": {
+            "label": "Application (HTTP)",
             "onAutoForward": "notify"
         }
     },
@@ -36,11 +39,9 @@
         "vscode": {
             "extensions": [
                 "anthropic.claude-code", // ai:claude-extension (managed by make init-ai)
-                "golang.Go",
-                "liuchao.go-struct-tag",
-                "yokoe.vscode-postfix-go",
-                "neonxp.gotools",
-                "tooltitudeteam.tooltitude",
+                // "phoenixframework.phoenix", // phoenix:extension (managed by make init-project)
+                "JakeBecker.elixir-ls",
+                "pantajoe.vscode-elixir-credo",
                 "streetsidesoftware.code-spell-checker",
                 "streetsidesoftware.code-spell-checker-portuguese-brazilian",
                 "redhat.vscode-yaml",
@@ -50,11 +51,29 @@
             ],
             "settings": {
                 "terminal.integrated.defaultProfile.linux": "fish",
-                "go.toolsManagement.checkForUpdates": "local",
-                "go.useLanguageServer": true,
                 "editor.formatOnSave": true,
-                "[go]": {
-                    "editor.defaultFormatter": "golang.go"
+                "[elixir]": {
+                    "editor.defaultFormatter": "JakeBecker.elixir-ls"
+                },
+                "[phoenix-heex]": {
+                    "editor.defaultFormatter": "JakeBecker.elixir-ls"
+                },
+                "elixirLS.dialyzerEnabled": true,
+                "elixirLS.fetchDeps": false,
+                "elixirLS.enableTestLenses": true,
+                // Fixed port for the optional elixir-ls MCP server
+                // (.mcp.example.json); it listens only when mcpEnabled is true
+                "elixirLS.mcpEnabled": false,
+                "elixirLS.mcpPort": 3789,
+                "files.watcherExclude": {
+                    "**/_build/**": true,
+                    "**/deps/**": true,
+                    "**/.elixir_ls/**": true
+                },
+                "search.exclude": {
+                    "**/_build": true,
+                    "**/deps": true,
+                    "**/.elixir_ls": true
                 }
             }
         }

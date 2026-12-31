@@ -1,0 +1,125 @@
+{
+    // Run with "Tasks: Run Task". Each AI session opens in its own terminal;
+    // "AI: Team" starts the four usual ones side by side (MANUAL.md, section 7).
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Test",
+            "type": "shell",
+            "command": "make test",
+            "problemMatcher": [
+                "$mixTestFailure"
+            ],
+            "group": {
+                "kind": "test",
+                "isDefault": true
+            }
+        },
+        {
+            "label": "Compile",
+            "type": "shell",
+            "command": "make compile",
+            "problemMatcher": [
+                "$mixCompileError",
+                "$mixCompileWarning"
+            ],
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            }
+        },
+        {
+            "label": "Check (all)",
+            "type": "shell",
+            "command": "make check",
+            "problemMatcher": []
+        },
+        {
+            "label": "Run",
+            "type": "shell",
+            "command": "make run",
+            "problemMatcher": []
+        },
+        {
+            "label": "IEx",
+            "type": "shell",
+            "command": "make iex",
+            "problemMatcher": [],
+            "presentation": {
+                "panel": "dedicated",
+                "focus": true
+            }
+        },
+        {
+            "label": "AI: Claude Code",
+            "type": "shell",
+            "command": "make ai",
+            "problemMatcher": [],
+            "presentation": {
+                "panel": "dedicated",
+                "focus": true
+            }
+        },
+        {
+            "label": "AI: Polaris (Tech Lead)",
+            "type": "shell",
+            "command": "make ai-polaris",
+            "problemMatcher": [],
+            "presentation": {
+                "panel": "dedicated",
+                "group": "ai-team"
+            }
+        },
+        {
+            "label": "AI: Sirius (Backend)",
+            "type": "shell",
+            "command": "make ai-sirius",
+            "problemMatcher": [],
+            "presentation": {
+                "panel": "dedicated",
+                "group": "ai-team"
+            }
+        },
+        {
+            "label": "AI: Vega (Frontend)",
+            "type": "shell",
+            "command": "make ai-vega",
+            "problemMatcher": [],
+            "presentation": {
+                "panel": "dedicated",
+                "group": "ai-team"
+            }
+        },
+        {
+            "label": "AI: Rigel (QA)",
+            "type": "shell",
+            "command": "make ai-rigel",
+            "problemMatcher": [],
+            "presentation": {
+                "panel": "dedicated",
+                "group": "ai-team"
+            }
+        },
+        {
+            "label": "AI: Nash (Code Review)",
+            "type": "shell",
+            "command": "make ai-nash",
+            "problemMatcher": [],
+            "presentation": {
+                "panel": "dedicated",
+                "group": "ai-team"
+            }
+        },
+        {
+            "label": "AI: Team (Polaris, Sirius, Vega, Rigel)",
+            "dependsOn": [
+                "AI: Polaris (Tech Lead)",
+                "AI: Sirius (Backend)",
+                "AI: Vega (Frontend)",
+                "AI: Rigel (QA)"
+            ],
+            "dependsOrder": "parallel",
+            "problemMatcher": []
+        }
+    ]
+}

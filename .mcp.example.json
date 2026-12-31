@@ -1,10 +1,11 @@
 {
   "mcpServers": {
-    "gopls": {
+    "elixir-ls": {
       "type": "stdio",
-      "command": "gopls",
+      "command": "sh",
       "args": [
-        "mcp"
+        "-c",
+        "exec elixir \"$(ls -d ~/.vscode-server/extensions/jakebecker.elixir-ls-*/elixir-ls-release/tcp_to_stdio_bridge.exs | tail -n 1)\" 3789"
       ]
     },
     "github": {
