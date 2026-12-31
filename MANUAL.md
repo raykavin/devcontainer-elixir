@@ -503,6 +503,9 @@ suggests something different.
 
 ### Renew context with a handoff
 
+See the [Handoff guide](.claude/docs/Handoff.md) for the recommended daily
+routine, work-cycle diagram, and multi-agent checkpoint guidance.
+
 Based on [Aysllan Ferreira's handoff guide](https://cta.aysllan.com/plano).
 The native `/handoff` skill implements the guide's six-part handoff
 without requiring an external plugin or additional installation.
