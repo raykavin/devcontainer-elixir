@@ -15,9 +15,10 @@ does not choose a framework, database or architecture. A real project is
 created by cloning the template, running `make init` on the host and `make new`
 in the container; confirm its business purpose in `README.md` before acting.
 
-**Template status.** The repository ships no application code. Without a
-`mix.exs`, the project commands stop with a hint to run `make new`. To turn
-the template into a real project, follow
+**Template status.** The repository ships only a Hello World starter
+(`mix.exs`, `lib/`, `test/`). `make new` replaces it while its files are
+unchanged. When you edit the starter in the template itself, update
+`scripts/sh/starter.sha256`. To turn the template into a real project, follow
 `.claude/skills/bootstrap-project/SKILL.md`.
 
 ## Stack

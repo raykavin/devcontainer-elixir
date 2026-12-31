@@ -272,8 +272,11 @@ are in `AGENTS.md` ("Working agreement").
 ## 6. Turn the template into a project
 
 Run `/bootstrap-project` in Claude Code, or follow
-`.claude/skills/bootstrap-project/checklist.md` by hand. It starts with the
-project type:
+`.claude/skills/bootstrap-project/checklist.md` by hand.
+
+The template starts with a Hello World application in `lib/` and `test/`. Use
+`make run`, `make iex` and `make check` to confirm that the environment works.
+`make new` then replaces it with the type you choose:
 
 | You are building | Command in the container |
 | --- | --- |
@@ -287,6 +290,11 @@ project type:
 | CLI | `make new TYPE=lib`, then the steps below |
 
 Then run `make check`.
+
+`make new` deletes the starter only while its files are unchanged. After you
+edit it, the command stops and changes nothing: either continue from the
+starter and rename `my_app` and `MyApp`, or move your files elsewhere first.
+The `LICENSE` file covers the template; choose the license of your project.
 
 **Umbrella.** Add applications with `cd apps && mix new billing --sup`. Quality
 tools live in the root `mix.exs`. `make release` needs the releases declared
@@ -816,6 +824,7 @@ Four named volumes survive rebuilds:
 | ECC's `chrome-devtools` MCP server shows as failed | Expected: it needs Chrome and `npx`, which this container doesn't have. Harmless |
 | A Bash command was blocked by `validate-bash.sh` | Intended guardrail (section 7). Run the command yourself if you really need it |
 | `make ...` says there is no `mix.exs` | Create the project with `make new` (section 6) |
+| `make new` says `mix.exs` already exists | The starter was changed or a project exists; see section 6 |
 | A private package is not found or returns 403 | Run `make setup-private`; the Hex token lasts about 25 minutes. Check the variables in section 4 |
 | Strange compile errors after changing the Elixir and OTP pair | Rebuild the container, then `make clean`. If a package with native code still fails, delete `deps/` and run `make deps` |
 | The Phoenix page does not open on the host | The endpoint must listen on `0.0.0.0` in `config/dev.exs`; `make new` sets it |

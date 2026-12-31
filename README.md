@@ -10,7 +10,7 @@ Single-container Elixir template optimized for AI coding agents, with an interac
 
 Provide one consistent environment where an AI agent (or you) can build, run, test and analyze an Elixir project from the same shell. No container hopping, no per-machine setup.
 
-The repository ships no application code. `make new` creates the project with the official generators, so the same template serves APIs and backend services, Phoenix and LiveView applications, distributed systems, event processors, workers, AI agent platforms, CLIs, libraries and umbrella projects. No framework, database or architecture is imposed.
+The repository ships a minimal Hello World application, so `make run` and `make check` work right after the setup. `make new` replaces it with the project type you need, using the official generators, so the same template serves APIs and backend services, Phoenix and LiveView applications, distributed systems, event processors, workers, AI agent platforms, CLIs, libraries and umbrella projects. No framework, database or architecture is imposed.
 
 ## Choose your setup
 
@@ -20,7 +20,7 @@ Start with [installation](#how-to-use), then follow the [daily workflow](#daily-
 
 **Required tools, always installed** — the image combines the official `elixir` image (Erlang/OTP, Elixir, Mix, IEx, ExUnit, rebar3, Dialyzer) with the generic Debian Trixie dev container image, which adds Git, Make and a C compiler for packages with native code. `make setup-elixir` installs Hex. The ElixirLS extension provides IntelliSense, navigation, formatting, debugging and test lenses.
 
-**Project tools, added by `make new`** — Credo, Dialyxir and, for Phoenix, Sobelow are development dependencies in `mix.exs`. They are versioned with the project, so every developer and CI job uses the same releases. [Why these tools](#tools-and-reasons).
+**Project tools, in the starter and added by `make new`** — Credo, Dialyxir and, for Phoenix, Sobelow are development dependencies in `mix.exs`. They are versioned with the project, so every developer and CI job uses the same releases. [Why these tools](#tools-and-reasons).
 
 **Optional Phoenix support** — `make init-project` asks whether to install the `phx_new` generator and the Phoenix extension. The default is no, and `make new TYPE=phoenix` installs the generator on demand.
 
@@ -37,7 +37,8 @@ flowchart TD
     S --> D["Hex, rebar3, optional phx_new"]
     S -->|Opt in| R["Ruflo CLI"]
     R --> V[("Project volume")]
-    D --> N["make new: Mix project"]
+    D --> W["Hello World starter"]
+    W --> N["make new: your Mix project"]
     N --> Q["make check: quality and security"]
     Q --> P["make release / make build: production"]
 ```
@@ -48,6 +49,7 @@ flowchart TD
 .devcontainer/          Development container: compose, Dockerfile, init/ (host steps), setup/ (container steps), .env.example
 .claude/                Claude Code configuration: rules, skills, commands, subagents, hooks, settings, references
 .vscode/                Debug configurations and tasks (tests, checks, AI sessions)
+mix.exs, lib/, test/    Hello World starter, replaced by make new
 scripts/sh/             Project creation, release, security, image build and push, health check, Claude launch scripts
 MANUAL.md               Usage manual: setup, daily workflow, Claude Code, production image, troubleshooting
 AGENTS.md               Shared instructions for every AI coding agent
@@ -58,7 +60,7 @@ Dockerfile              Production image (mix release on Debian slim, non-root)
 Makefile                Task entry point, including make init (host) and make setup (container)
 ```
 
-`make new` adds the Mix project next to these files: `mix.exs`, `lib/`, `test/`, and `config/`, `priv/`, `assets/` or `apps/` depending on the type.
+`make new` replaces the starter with your Mix project: `mix.exs`, `lib/`, `test/`, and `config/`, `priv/`, `assets/` or `apps/` depending on the type.
 
 ### Tools and reasons
 
@@ -144,9 +146,17 @@ The dev container runs `make setup` once, when it is created (`postCreateCommand
 6. `setup-elixir`: installs Hex, rebar3 and the optional Phoenix generator when missing, and runs `mix deps.get` if `mix.exs` exists
 7. `setup-shell`: links the fish configuration and sets fish as the default shell (last, because it changes the login shell)
 
-### 4. Create the project
+### 4. Run the starter, then create the project
 
-Inside the container:
+Inside the container, check the environment with the Hello World starter:
+
+```sh
+make run     # logs "Hello, World!" and keeps running; stop it with Ctrl+C twice
+make test
+make iex     # then try MyApp.hello("Elixir")
+```
+
+It is a supervised application: `lib/my_app.ex` holds the function, `lib/my_app/application.ex` the supervision tree and `test/my_app_test.exs` the tests. Then create your project, which replaces the starter:
 
 ```sh
 make new                                                  # supervised application (services, workers, agents)
@@ -157,7 +167,7 @@ make new TYPE=phoenix ARGS="--no-html --no-assets"        # JSON API
 make new TYPE=phoenix NAME=shop ARGS="--database sqlite3" # any phx.new option
 ```
 
-`NAME` defaults to the project name in snake_case. The script runs `mix new` or `mix phx.new` in a temporary directory, copies the result to the repository root and keeps files that already exist, such as this README and `.gitignore`. It adds the quality tools, sets no minimum coverage and fetches the dependencies. For Phoenix it also makes the development endpoint reachable from the host and saves the agent usage rules generated by Phoenix as `.claude/docs/phoenix.md`. It refuses to run when `mix.exs` exists.
+`NAME` defaults to the project name in snake_case. The script runs `mix new` or `mix phx.new` in a temporary directory, copies the result to the repository root and keeps files that already exist, such as this README and `.gitignore`. It adds the quality tools, sets no minimum coverage and fetches the dependencies. For Phoenix it also makes the development endpoint reachable from the host and saves the agent usage rules generated by Phoenix as `.claude/docs/phoenix.md`. The starter is removed only while its files are unchanged (`scripts/sh/starter.sha256`). If you edited it, added files to its directories or already created a project, `make new` stops and changes nothing. To build on the starter instead, keep it and rename `my_app` and `MyApp`.
 
 ### 5. Steps that remain manual
 
@@ -288,7 +298,7 @@ The production image uses Debian instead of the Alpine base of the Go template: 
 | --- | --- | --- |
 | Setup | `make init` | Host: configure the template (`init-env\|project\|git\|ai\|ruflo\|summary\|open`) |
 | | `make setup` | Container: apply the configuration (`setup-git\|volumes\|private\|elixir\|shell`) |
-| Project | `make new` | Create the Mix project (`TYPE`, `NAME`, `ARGS`) |
+| Project | `make new` | Replace the starter with a new Mix project (`TYPE`, `NAME`, `ARGS`) |
 | | `make deps`, `make deps-update` | Fetch the locked dependencies, or update them within `mix.exs` |
 | | `make compile` | Compile with warnings as errors |
 | | `make run` | `mix run --no-halt`, or `mix phx.server` when Phoenix is present |

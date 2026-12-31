@@ -24,7 +24,8 @@ project, without inventing decisions.
 - `make init` (host) already configured the dev container: project name,
   Elixir and OTP pair, Git, timezone and AI tooling. Don't redo that here; a
   single answer can be changed later with its `make init-<step>` target.
-- `make new` runs the official generators and keeps existing files. It refuses
-  to run when `mix.exs` exists.
+- `make new` runs the official generators and replaces the Hello World starter
+  only while it is unchanged. It refuses to run over any other project: never
+  delete files to get past that check without asking.
 - `.devcontainer/.env.local` is personal and gitignored: never read it or
   write real secrets into it.
