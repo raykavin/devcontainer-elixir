@@ -1,56 +1,43 @@
 ---
 paths:
-  - "internal/domain/**"
-  - "internal/adapter/outbound/**"
-  - "internal/infra/database/**"
-  - "internal/app/databases.go"
-  - "internal/app/repositories.go"
-  - "**/migrations/**"
-  - "cmd/migrator/**"
+  - "**/repo.ex"
+  - "**/priv/repo/**"
+  - "**/priv/*/migrations/**"
+  - "**/schemas/**"
+  - "**/*_schema.ex"
 ---
 
 # Persistence rules
 
-Patterns, snippets and trade-offs: `.claude/docs/database-patterns.md`.
+Only for projects with a database. Written for Ecto, the usual choice; the
+template does not install it. Read it before writing a schema, changeset or
+query in any context module. Patterns: `.claude/docs/database-patterns.md`.
 
-## Connections and drivers
+## Schemas and changesets
 
-- GORM is the standard for relational domains: SQLite in development
-  (`configs/api.example.yml`), Postgres in production.
-- Open connections only through `internal/infra/database.Open` (gobox
-  factory with retry and pool); never `gorm.Open` directly.
-- GORM queries live only in `internal/adapter/outbound/<tech>/`, behind
-  `port` interfaces.
-- Plain pgx without an ORM only for simple, performance-critical entities,
-  after weighing the trade-off explicitly.
+- Schemas and queries belong to the context that owns the table. Other
+  contexts use its public functions, not its schemas or `Repo`.
+- Cast only the fields a caller may set. Server-side fields (owner, role,
+  status) are put explicitly, never cast from external input.
+- Back uniqueness and references with database constraints and the matching
+  `unique_constraint/3` or `foreign_key_constraint/3`; a validation alone races.
+- One changeset function per operation when their rules differ.
 
-## Entities
+## Migrations
 
-- Persisted entities embed a `BaseModel` (`ID`, `CreatedAt`, `UpdatedAt`,
-  `DeletedAt gorm.DeletedAt`). `uint` autoincrement IDs by default; `uuid.UUID`
-  when IDs are generated or exposed externally. The ID type is a project
-  decision; follow the one already in use.
-- Unique columns on soft-deleted tables use a partial unique index
-  (`where:deleted_at IS NULL`).
-- Index names: `idx_<table>_<columns>`; unique: `uq_<table>_<columns>`.
-- An intentionally missing FK is documented in the struct and migration;
-  don't "fix" it without understanding why.
-
-## Schema changes
-
-- Follow the mechanism the project already uses: `infra/database.Migrate`
-  (`AutoMigrate`) or versioned SQL migrations (`gobox/database/migrate` +
-  `cmd/migrator`). Never mix them silently.
 - Never edit a migration that has already been applied; create a new one.
-- `DROP`/`RENAME`/`ALTER TYPE` on tables that may hold real data requires
-  explicit human approval.
+- Dropping or renaming columns or tables, or changing types on tables that may
+  hold real data, requires explicit human approval.
+- Migrations don't call application code: schemas change, migrations don't.
+- Large tables: create indexes concurrently, and add constraints in steps.
+- Releases run migrations through a dedicated module and command, since Mix is
+  not available there. Don't run them implicitly at boot without a decision.
 
 ## Queries and transactions
 
-- Multi-step writes run in one transaction through a `port.TransactionRunner`
-  propagated via `context.Context`; no multi-step use case without it.
-- Load associations with `Preload`; use `Joins` only for search filters.
-- Pagination through `gobox/pagination` (`Scope`); never hand-written
-  `LIMIT`/`OFFSET` in GORM code.
-- Don't use `FirstOrCreate` without evaluating the race; prefer the
-  idempotency patterns in the reference.
+- Multi-step writes run in one transaction (`Ecto.Multi` or
+  `Repo.transact/2`). No external calls inside it.
+- Preload what the caller needs; never query inside a loop.
+- Bound every list. Prefer keyset pagination for large or growing tables.
+- Interpolate values with `^`. Never build `fragment/1` or raw SQL from input.
+- Idempotent inserts use a unique index with `on_conflict`.

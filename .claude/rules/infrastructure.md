@@ -5,7 +5,8 @@ paths:
   - "Makefile"
   - "scripts/**"
   - ".devcontainer/**"
-  - ".golangci.yml"
+  - ".credo.exs"
+  - "rel/**"
   - ".github/**"
   - ".gitlab-ci.yml"
 ---
@@ -26,19 +27,23 @@ paths:
 
 ## Production image (`Dockerfile`)
 
-- Multi-stage: build on `golang:1.26-alpine3.22`, runtime on `alpine:3.22`,
-  non-root user, `HEALTHCHECK` through `scripts/sh/healthcheck.sh`.
+- Multi-stage: `mix release` on `elixir:<pair>-slim`, runtime on
+  `debian:trixie-slim`, non-root user. Both stages use glibc, because NIFs
+  compiled for one libc don't load on the other. `make build` passes the
+  Elixir and OTP pair selected for the dev container.
+- `scripts/sh/release.sh` holds the release steps for the image and for `make
+  release`. Keep it independent of frameworks: Phoenix assets are built only
+  when the project defines the `assets.deploy` alias.
 - Every `COPY` source must exist and must not be excluded by `.dockerignore`.
-- The healthcheck port must match `application.health_server_listen_port`.
-- Never copy real configs or env files into an image; configs are mounted at
-  runtime (`${APP_HOME}/config.yml`).
+- The health check asks the running node for its process ID, or requests
+  `HEALTHCHECK_URL` when it is set.
+- Never copy secrets into an image. Runtime settings are environment
+  variables read by `config/runtime.exs`.
 
-## Lint configuration
+## Static analysis configuration
 
-- A new `.golangci.yml` enables `govet`, `errcheck`, `staticcheck`,
-  `ineffassign`, `unused` and the `gofmt`/`goimports` formatters, with a 3m
-  timeout, in the v2 schema (`version: "2"`): `make setup-go` installs
-  golangci-lint v2.
+- Credo and Dialyzer run with their defaults. Add `.credo.exs` or
+  `.dialyzer_ignore.exs` only for a concrete need, with the reason in a comment.
 
 ## Dev container
 
@@ -46,8 +51,11 @@ paths:
   are versioned; `.env.local` holds personal values and is gitignored.
   `containerEnv` overrides `env_file`, so personal values never go in
   `containerEnv`.
-- Named volumes `/go/bin`, `/go/pkg` and `~/.claude` persist across rebuilds;
-  never delete them.
+- Named volumes `~/.mix`, `~/.hex` and `~/.claude` persist across rebuilds;
+  never delete them. `MIX_HOME` is a directory per Elixir and OTP pair, because
+  archives and PLTs built for one pair can fail on another.
+- Offer only pairs supported by both Elixir and ElixirLS in
+  `.devcontainer/init/project.sh`.
 - Lifecycle steps must be idempotent: `make setup` (`postCreateCommand`,
   once per container), `post-start.sh` (every start), and every
   `.devcontainer/setup/` step, which skips work already done. AI tooling

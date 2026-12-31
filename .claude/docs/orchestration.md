@@ -19,8 +19,8 @@ flowchart TD
   C --> E[Haiku exploration]
   C --> A[Opus advisor when needed]
   C --> P[Plan and exact ownership]
-  P --> W1[Go worker Sonnet]
-  P --> W2[Go worker Sonnet]
+  P --> W1[Backend worker Sonnet]
+  P --> W2[Frontend or second backend worker Sonnet]
   W1 --> I[Inspect and integrate]
   W2 --> I
   I --> R[Risk-based native reviewers]
@@ -72,11 +72,11 @@ Start with `make ai`. Ask normally and keep small fixes direct.
 For complex work, the coordinator may select the orchestration skill.
 Explicit examples:
 
-- `/orchestrate workers Implement two independent adapters for existing Go ports`
+- `/orchestrate workers Implement two independent implementations of an existing behaviour`
 - `/orchestrate pipeline Change a contract, implementation and callers in order`
 - `/orchestrate compare Investigate intermittent request failures`
 - `/orchestrate mesh Check the request and response contract with two peers`
-- `/orchestrate hierarchical Trace this request through the domain and its adapters`
+- `/orchestrate hierarchical Trace this event through its processes and contexts`
 
 Mesh and hierarchy use native Agent calls through the skill. They require
 working peer messaging or nested calls, respectively. Verify the actual
@@ -106,8 +106,9 @@ and ignores `.claude/worktrees/`. This also affects other native worktrees.
 Use the usual application checkout for final checks. A worker gets exact paths and an approved contract,
 and verifies its isolated checkout before editing. No shared ownership,
 automatic commits, dependency installations, publishing, or destructive
-cleanup. Uncommitted changes and container-mounted dependencies may not
-appear in a worktree. When required inputs are unavailable, use sequential
+cleanup. Uncommitted changes, `deps/` and `_build/` do not
+appear in a worktree: a writer runs `mix deps.get` for the locked versions and
+compiles there. When required inputs are unavailable, use sequential
 main-session work. Shell commands and secrets can still cross worktree boundaries.
 
 ## Optional executable workflow
@@ -123,7 +124,7 @@ actual calls and models. Example structured arguments:
 ```
 
 ```json
-{"mode":"compare","scope":"Intermittent request failures","hypotheses":["Cancellation race","Invalid configuration"]}
+{"mode":"compare","scope":"Intermittent request failures","hypotheses":["Race between two processes","Invalid configuration"]}
 ```
 
 For a read-only handoff from discovery to verification use the following
@@ -131,7 +132,7 @@ input. The second stage receives the first report only on success. The
 interactive `/orchestrate pipeline` also covers implementation and review.
 
 ```json
-{"mode":"pipeline","scope":"Trace the call path from a route to its use case"}
+{"mode":"pipeline","scope":"Trace the call path from a route to its context function"}
 ```
 
 For workers, first show the exact task plan and obtain approval. Supply the
@@ -144,14 +145,23 @@ actual 40-character local HEAD SHA. Example shape (replace placeholder):
   "base":"REPLACE_WITH_ACTUAL_HEAD_SHA",
   "approved":true,
   "tasks":[
-    {"id":"a","role":"go","task":"Implement the first approved change","paths":["internal/usecase/example.go"]},
-    {"id":"b","role":"go","task":"Implement the other approved change","paths":["internal/usecase/other.go"]}
+    {"id":"a","role":"elixir","task":"Implement the first approved change","paths":["lib/my_app/example.ex"]},
+    {"id":"b","role":"frontend","task":"Implement the other approved change","paths":["lib/my_app_web/live/example_live.ex"]}
   ]
 }
 ```
 
-The saved workflow accepts Go files under `cmd/` or `internal/`.
-Keep other changes with the coordinator. For example, resolve a shared
+The saved workflow has two writer roles. Paths may start with `apps/<app>/`
+in an umbrella project.
+
+| Role | Agent | Accepted paths |
+| --- | --- | --- |
+| `elixir` | `elixir-implementer` | `.ex` and `.exs` files under `lib/` and `test/` |
+| `frontend` | `frontend-implementer` | `lib/<app>_web/` (`.ex`, `.heex`) except router, endpoint and telemetry, its tests, and `assets/js`, `assets/css` |
+
+Use `frontend` only when the project has a web interface; two `elixir` tasks
+are valid. Keep migrations, `mix.exs`, `config/` and other changes with the
+coordinator. For example, resolve a shared
 contract first and leave generated files and dependency changes to the
 integrated step. Path checks help plan ownership. Inspect actual diffs
 for symlinks, aliases and out-of-scope writes.
@@ -179,9 +189,9 @@ root, actual changed files and command results. Example worker response:
   "status": "done",
   "baseline": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
   "worktree": "/workspaces/.claude/worktrees/worker-a",
-  "changedFiles": ["internal/usecase/example.go"],
-  "checks": [{"command": "gofmt -l internal/usecase/example.go", "status": "passed", "detail": "No output"}],
-  "evidence": ["internal/usecase/example.go:14 rejects empty input."],
+  "changedFiles": ["lib/my_app/example.ex"],
+  "checks": [{"command": "mix test test/my_app/example_test.exs", "status": "passed", "detail": "4 passed"}],
+  "evidence": ["lib/my_app/example.ex:14 rejects empty input."],
   "risks": []
 }
 ```
