@@ -15,7 +15,7 @@ it instead of repeating it. Architecture and coding rules live in `AGENTS.md`.
 3. [Join an existing project](#3-join-an-existing-project)
 4. [Configure the environment](#4-configure-the-environment)
 5. [Daily development](#5-daily-development)
-6. [Turn the template into a service](#6-turn-the-template-into-a-service)
+6. [Turn the template into a project](#6-turn-the-template-into-a-project)
 7. [Work with Claude Code](#7-work-with-claude-code)
 8. [Manage the optional AI tooling](#8-manage-the-optional-ai-tooling)
 9. [Use ECC with this template](#9-use-ecc-with-this-template)
@@ -36,22 +36,42 @@ On the host you only need:
 - Optional: the `code` command on your `PATH`, so `make init` can open the
   container for you.
 
-Go, Node.js, Claude Code and every Go tool are installed inside the
+Elixir, Erlang/OTP, Node.js, Claude Code and every other tool are installed inside the
 container. Nothing else is required on the host.
 
 ## 2. Create a project from the template
 
-1. Clone the template under the new project's name and run the configurator:
+1. Clone the template under the new project's name, start a new history and
+   run the configurator:
 
    ```sh
-   git clone https://github.com/raykavin/devcontainer-go.git my-service
+   git clone https://github.com/raykavin/devcontainer-elixir.git my-service
    cd my-service
+   rm -rf .git
    make init
    ```
 
+   `make setup-git` creates the new repository on the first start, with your
+   identity, initial branch and `origin`. Commit when you are ready; nothing
+   is pushed for you.
+
+   To receive later template updates, keep the history instead of removing
+   `.git`, and rename the remote:
+
+   ```sh
+   git remote rename origin template
+   git remote set-url --push template DISABLED   # never push to the template
+   ```
+
+   Later run `git fetch template` and `git merge template/main`. The merge
+   touches only template files; review it like any other change.
+
+   Clone each project into its own directory with its own name: the container
+   and its volumes are named after them.
+
 2. Answer the questions (Enter accepts the default shown in brackets). The
-   steps run in this order: project name, Go version and timezone
-   (`init-project`); Git identity, remote and initial branch (`init-git`);
+   steps run in this order: project name, Elixir and OTP pair, timezone and
+   Phoenix generator (`init-project`); Git identity, remote and initial branch (`init-git`);
    whether to install Claude Code and ECC, and which Claude Code add-ons you
    want (`init-ai`, section 7); the Ruflo profile (`init-ruflo`). Each step
    saves its answers when it finishes. Where each answer is stored: README,
@@ -63,8 +83,8 @@ container. Nothing else is required on the host.
    Reopen in Container**.
 
 4. Wait for the first build. The container runs `make setup`, which
-   configures Git, the optional private Go proxy, the AI tooling, Ruflo,
-   `go.mod`, the Go tools and the shell; follow its progress in the terminal
+   configures Git, the AI tooling, Ruflo, private dependencies, Hex and rebar3,
+   and the shell; follow its progress in the terminal
    VS Code opens. It takes a few minutes the first time; later rebuilds reuse
    the cached volumes and skip what is already installed. Steps, order and
    dependencies: README, [Initialization and setup](README.md#initialization-and-setup).
@@ -72,15 +92,15 @@ container. Nothing else is required on the host.
 5. Check the environment in the container terminal:
 
    ```sh
-   go version
-   golangci-lint version
+   elixir --version
+   mix hex.info
    make help
    claude --version        # if you chose Claude Code or ECC
    ```
 
-6. Finish the manual steps: tokens in `.devcontainer/.env.local` (section 4),
-   application config (`cp configs/api.example.yml configs/api.yml`) and the
-   Claude Code sign-in (section 7).
+6. Create the Mix project (section 6) and finish the manual steps: tokens in
+   `.devcontainer/.env.local` (section 4) and the Claude Code sign-in
+   (section 7).
 
 ### Change one setting later
 
@@ -89,14 +109,14 @@ current values as defaults and edits only its own files:
 
 | To change | On the host | Then |
 | --- | --- | --- |
-| Project name, Go version, timezone | `make init-project` | Rebuild the container |
+| Project name, Elixir and OTP pair, timezone, Phoenix | `make init-project` | Rebuild the container; after a new pair also `make clean` |
 | Git identity, remote, initial branch | `make init-git` | Rebuild the container |
 | Claude Code, ECC, add-ons | `make init-ai` | Rebuild, or `make ai-setup` in the container for new add-ons |
 | Ruflo profile | `make init-ruflo` | `make ruflo-setup` in the container |
 | Check the current values | `make init-summary` | — |
 
-Inside the container, re-run a setup step the same way: `make setup-go`,
-`make setup-proxy`, `make ai-setup` or the whole `make setup`. Finished work
+Inside the container, re-run a setup step the same way: `make setup-elixir`,
+`make setup-private`, `make ai-setup` or the whole `make setup`. Finished work
 is skipped.
 
 ## 3. Join an existing project
@@ -106,19 +126,18 @@ After cloning a project created from this template:
 ```sh
 make init-git    # creates .devcontainer/.env.local and asks for your Git identity
 # add any tokens you need to .devcontainer/.env.local
-cp configs/api.example.yml configs/api.yml
-# edit configs/api.yml with real values for local development
 ```
 
 `make init-git` changes only your gitignored `.env.local`; the project's
-versioned choices (Go version, AI tooling, Ruflo profile) stay as committed.
+versioned choices (Elixir and OTP pair, AI tooling, Ruflo profile) stay as committed.
 To create the file by hand instead:
 `cp .devcontainer/.env.example .devcontainer/.env.local`, then edit it.
 
 Then open the folder in VS Code and run **Dev Containers: Reopen in
 Container**. The container does not start without `.devcontainer/.env.local`.
+`make setup` fetches the locked dependencies.
 
-Both files are gitignored and stay on your machine. If you want personal
+The file is gitignored and stays on your machine. If you want personal
 Claude Code instructions, also copy `CLAUDE.local.example.md` to
 `CLAUDE.local.md` (section 7).
 
@@ -131,11 +150,13 @@ it; `.devcontainer/.env.example` is the versioned template.
 
 | Variable | Used for |
 | --- | --- |
-| `PROJECT_NAME` | `go mod init` on the first start |
+| `PROJECT_NAME` | Default application name of `make new`, in snake_case |
 | `TZ` | Container timezone |
 | `GIT_CONFIG_DEV_USERNAME`, `GIT_CONFIG_DEV_EMAIL` | `git config --global user.name/user.email` |
 | `GIT_REPO_ADDRESS`, `GIT_INIT_DEFAULT_BRANCH` | `origin` remote and initial branch |
-| `GIT_CONFIG_TOKEN`, `GO_PRIVATE_PROXY_HOST`, `GO_PRIVATE_PROXY_PORT` | Private Go module proxy (all three required) |
+| `GIT_PRIVATE_HOST`, `GIT_CONFIG_TOKEN` | Private Git dependencies over HTTPS (both required) |
+| `HEX_ORGANIZATION`, `HEX_ORGANIZATION_KEY` | Packages of a private Hex organization (both required) |
+| `AI_VEGA_SCOPE` | Optional: `frontend` or `backend` role for `make ai-vega` |
 | `GITHUB_PERSONAL_ACCESS_TOKEN`, `CONTEXT7_API_KEY` | Optional MCP servers |
 
 Rules:
@@ -146,27 +167,31 @@ Rules:
   Container**. Reloading the window is not enough.
 - Every lifecycle step is idempotent, so rebuilding is always safe.
 
-### Private Go module proxy
+### Private dependencies
 
-When `GO_PRIVATE_PROXY_HOST`, `GO_PRIVATE_PROXY_PORT`,
-`GIT_CONFIG_DEV_USERNAME` and `GIT_CONFIG_TOKEN` are all set,
-`make setup-proxy` (`.devcontainer/setup/proxy.sh`) runs on container
-creation. It starts a local nginx TLS proxy for the host, points the host
-name to it in `/etc/hosts`, configures Git to authenticate with your token
-and sets `GOPRIVATE`, `GONOSUMDB` and `GONOPROXY`. The token is written only
-to the container's Git configuration, never to the repository. nginx does
-not survive a container restart: run `make setup-proxy` again, which keeps
-the certificate and only reloads or starts nginx.
+`make setup-private` (`.devcontainer/setup/private.sh`) runs on container
+creation. Each part skips itself when its variables are not set.
 
-### Application configuration: `configs/api.yml`
+- **Git dependencies.** Git authenticates with your token on
+  `https://<GIT_PRIVATE_HOST>/`. Use a read-only token.
+- **Hex organization.** Hex exchanges the organization key for a token that
+  lasts about 25 minutes. Run `make setup-private` again before fetching new
+  private packages, or sign in once with `mix hex.user auth`, which Hex
+  recommends for development.
 
-- Copy it from `configs/api.example.yml`. The real file is gitignored and
-  holds secrets (OIDC client secret, DSN).
-- Sections: `application`, `server`, `oidc`, `cors`, `databases`. Every
-  field is documented in `internal/config/config.go`.
+Credentials are written only to the container's Git and Hex configuration,
+never to the repository.
+
+### Application configuration
+
+- `config/config.exs`, `dev.exs`, `test.exs` and `prod.exs` hold build-time
+  settings. They are compiled into a release: never put secrets there.
+- `config/runtime.exs` reads environment variables at boot, in development and
+  in releases. `mix new` does not create it; add it with the first setting.
+- Development values go in `.devcontainer/.env.local`. A gitignored
+  `config/*.secret.exs` is possible for settings that do not fit a variable.
 - Add new settings with `/add-config` in Claude Code, or by hand following
-  `.claude/rules/go.md` ("Configuration"): field, validation and example
-  entry in the same change.
+  `.claude/rules/elixir.md` ("Configuration").
 
 ## 5. Daily development
 
@@ -175,66 +200,115 @@ root.
 
 | Task | Command |
 | --- | --- |
-| Compile and vet | `go build ./...` and `go vet ./...` |
-| Run tests (race detector) | `make test` |
-| Lint | `make lint` |
-| Run the API | `make run` (port 3000, forwarded to the host) |
-| Generate Swagger docs | `make swagger` (installs `swag` on first use) |
-| Debug | VS Code **Run and Debug** → "API Launcher" (Delve, passes `-config configs/api.yml`) |
+| Compile, warnings as errors | `make compile` |
+| Format | `make format`; check only: `make format-check` |
+| Run tests | `make test`; one test: `make test ARGS="test/my_app_test.exs:12"` |
+| Coverage | `make coverage` (HTML report in `cover/`) |
+| Static analysis | `make lint` (Credo) |
+| Type analysis | `make dialyzer` |
+| Vulnerable packages, Phoenix security | `make security` |
+| Everything above | `make check` |
+| Run the application | `make run` |
+| Interactive shell | `make iex`; `recompile()` loads changed code |
+| Fetch or update dependencies | `make deps` · `make deps-update` |
+| Remove build artifacts | `make clean` |
+| Debug | VS Code **Run and Debug**: application, Phoenix server, all tests or the current test file |
 
 Notes:
 
-- `cmd/api/main.go` is a placeholder until you wire it (section 6). The
-  debug launcher passes `-config configs/api.yml`; `make run` passes no
-  flags, so give the flag a default or update the target when you wire
-  `cmd/api`.
-- Go tools (`gopls`, `goimports`, `dlv`, `staticcheck`, `golangci-lint`)
-  live in `/go/bin`, a persistent volume. Files are formatted on save.
-- The template has no `.golangci.yml` yet, so golangci-lint runs with its
-  defaults until you add one.
+- `make run` starts `mix phx.server` when Phoenix is in `mix.lock`, otherwise
+  `mix run --no-halt`. A library or CLI has nothing to keep running.
+- The first `make dialyzer` builds the PLTs and takes about two minutes for a
+  small project; Phoenix projects take longer. The Erlang and Elixir PLTs are
+  kept in `~/.mix` and reused by every project with the same toolchain.
+- ElixirLS compiles itself the first time VS Code opens, which takes a minute
+  or two. The result is also kept in `~/.mix`.
+- When debugging, set the module pattern to your application (`MyApp.*`).
+  Interpreting every dependency is slow.
+- Port 4000 is published on the host's loopback interface. A server must
+  listen on `0.0.0.0` inside the container to be reachable; `make new` changes
+  this in the Phoenix `config/dev.exs`.
+- VS Code **Tasks: Run Task** offers tests, checks, IEx and the AI sessions.
+  To bind a key, add this to your user `keybindings.json`:
+
+  ```json
+  { "key": "ctrl+alt+p", "command": "workbench.action.tasks.runTask", "args": "AI: Polaris (Tech Lead)" }
+  ```
 
 ### Where new code goes
 
-The layers and dependency rules are in `AGENTS.md`. A typical feature
-touches, in order:
+The defaults and dependency rules are in `AGENTS.md` ("Structure and
+boundaries"). A typical feature touches, in order:
 
 | Step | Location |
 | --- | --- |
-| Entity, value objects, business rules | `internal/domain/` |
-| Repository or external service interface | `internal/port/` |
-| Business operation (one file per operation) | `internal/usecase/<context>/` |
-| Database or third-party implementation | `internal/adapter/outbound/<tech>/` |
-| Request/response structs | `internal/dto/` |
-| HTTP handler, presenter and route | `internal/adapter/inbound/http/` |
-| Wiring | `internal/app/` (databases → repositories → services → use cases → handlers) |
-| Tests | Next to the code (`*_test.go`) |
+| Rules on data, as pure functions | `lib/<app>/<context>/` |
+| Schema and migration, with a database | `lib/<app>/<context>/`, `priv/repo/migrations/` |
+| Public API of the area | `lib/<app>/<context>.ex` |
+| Process, when state or concurrency needs one | `lib/<app>/<context>/`, started in `application.ex` |
+| Client of an external service | `lib/<app>/<service>/` |
+| Route, controller or LiveView, with Phoenix | `lib/<app>_web/` |
+| Tests | `test/`, mirroring `lib/` |
 
-Before writing infrastructure code (logger, config, pagination, OIDC,
-database factory, HTTP client, retry), check whether
-[gobox](https://github.com/raykavin/gobox) already provides it
-(`.claude/docs/gobox.md`).
+```mermaid
+flowchart TD
+    E["Entry points: web, CLI, message consumer"] --> C["Contexts: public API"]
+    C --> F["Pure functions and structs"]
+    C --> P["Supervised processes"]
+    C --> I["Integrations and storage"]
+    P --> F
+    S["Application supervisor"] -.->|starts and restarts| P
+```
+
+Before writing infrastructure code, check what the standard library, OTP and
+the present dependencies provide (`.claude/docs/libraries.md`).
 
 ### Definition of done
 
-A change is complete when `go build ./...`, `go vet ./...`, `make lint` and
-`make test` pass, new behavior has tests, public contracts are preserved,
+A change is complete when `make check` passes, new behavior has tests, public contracts are preserved,
 and the docs are updated. The full list and the changes that need approval
 are in `AGENTS.md` ("Working agreement").
 
-## 6. Turn the template into a service
+## 6. Turn the template into a project
 
-The skeleton has real infrastructure wrappers, but the application is not
-wired yet. Run `/bootstrap-project` in Claude Code, or follow
-`.claude/skills/bootstrap-project/checklist.md` by hand. It covers:
+Run `/bootstrap-project` in Claude Code, or follow
+`.claude/skills/bootstrap-project/checklist.md` by hand. It starts with the
+project type:
 
-- decisions to confirm (module path, ID type, schema strategy, workers,
-  production database);
-- renaming the module (`go mod edit -module ...`) and wiring
-  `cmd/api/main.go` (config, logger, database, `internal/app`, HTTP and
-  health servers with graceful shutdown);
-- configuration, authentication, health checks, lint config, CI and docs;
-- known template issues to fix before the first production build
-  (section 11).
+| You are building | Command in the container |
+| --- | --- |
+| Service, worker, event processor or AI agent platform | `make new` |
+| Library | `make new TYPE=lib` |
+| JSON API with Phoenix | `make new TYPE=phoenix ARGS="--no-html --no-assets"` |
+| Web application with LiveView | `make new TYPE=phoenix` |
+| Phoenix without a database | `make new TYPE=phoenix ARGS="--no-ecto"` |
+| Several applications versioned together | `make new TYPE=umbrella` |
+| Umbrella with Phoenix | `make new TYPE=phoenix ARGS="--umbrella"` |
+| CLI | `make new TYPE=lib`, then the steps below |
+
+Then run `make check`.
+
+**Umbrella.** Add applications with `cd apps && mix new billing --sup`. Quality
+tools live in the root `mix.exs`. `make release` needs the releases declared
+there:
+
+```elixir
+releases: [platform: [applications: [billing: :permanent]]]
+```
+
+`mix test --cover` fails under 90% by default. `make new` removes that
+threshold for the applications it creates; copy the `test_coverage` line to
+applications you add later.
+
+**CLI.** Add `escript: [main_module: MyApp.CLI]` to `project/0`, write
+`MyApp.CLI.main/1` with `OptionParser` and build with `mix escript.build`. The
+target machine needs Erlang/OTP. Ship a release when it does not have it.
+
+**Phoenix.** Set the database host in `config/dev.exs`; `localhost` is the dev
+container itself. Then run `mix setup` and `make run`. With HTML pages,
+`make security` (and so `make check`) fails until the browser pipeline defines
+a Content-Security-Policy. That is a real finding: choose a policy that fits
+the application, for example with `put_secure_browser_headers/2`.
 
 ## 7. Work with Claude Code
 
@@ -266,15 +340,20 @@ make ai-vega
 make ai-rigel
 ```
 
+In VS Code, the task "AI: Team" opens the same four sessions side by side.
 Each command starts only its own session. You can omit an unused writer.
 For a dedicated code review session, run `make ai-nash` in a fifth terminal.
 Otherwise Polaris delegates Nash's review to the existing `code-reviewer`
 subagent on demand. Use one review route per revision.
 
-Polaris coordinates with Sonnet and the Opus advisor. Sirius owns the Go
-domain, use cases and ports. Vega handles adapters, persistence,
-infrastructure and integrations. Each writer gets a fresh
-`--worktree` based on local HEAD. Uncommitted changes stay in the main
+Polaris coordinates with Sonnet and the Opus advisor. Sirius owns the
+backend: contexts, OTP processes, persistence, integrations and JSON APIs.
+Vega owns the web interface: LiveView, components, templates and assets. In a
+project without one, Vega is a second backend writer for adapters,
+persistence and integrations. Set `AI_VEGA_SCOPE` to `frontend` or `backend`
+to override the detection, for example before the first page exists. Each writer gets a fresh
+`--worktree` based on local HEAD, without `deps/` or `_build/`, so it fetches
+and compiles the locked dependencies first. Uncommitted changes stay in the main
 checkout. Rigel and Nash use that checkout without direct editing or
 delegation tools. They retain Bash, so their instructions limit its use
 to testing and inspection for Rigel and read-only inspection for Nash.
@@ -283,7 +362,7 @@ In Polaris, run `/list-agents` and confirm the local names and working
 directories. Then try the following request.
 
 ```text
-/orchestrate sessions Implement the agreed lookup use case and its database adapter, then check the acceptance criteria and review the diff.
+/orchestrate sessions Implement the agreed order search in its context and the LiveView that shows it, then check the acceptance criteria and review the diff.
 ```
 
 Polaris sends the agreed contract, task ID, baseline, owned paths and checks
@@ -320,11 +399,11 @@ hyphen. For individual work, `make ai` has no profile or roster.
 
 ### Coordinate a complex change
 
-Start `make ai`. Try `/orchestrate pipeline Trace the request flow and verify the contract`
-for dependent stages. Use `/orchestrate workers Implement two independent outbound adapters`
-after agreeing on the shared interfaces and tests. The coordinator checks
-the current commit, assigns exact files to `go-implementer` and
-inspects the worktrees before integration. Uncommitted inputs stay in
+Start `make ai`. Try `/orchestrate pipeline Trace the event flow and verify the contract`
+for dependent stages. Use `/orchestrate workers Implement two independent message consumers`
+after agreeing on the shared contracts and tests. The coordinator checks
+the current commit, assigns exact files to `elixir-implementer` or
+`frontend-implementer` and inspects the worktrees before integration. Uncommitted inputs stay in
 the main session. The coordinator runs the combined checks there.
 
 Check each JSON handoff against the actual worktree, including untracked
@@ -348,8 +427,8 @@ inputs, costs and how to handle blocked or incomplete results.
 From the project root inside the container, run `make ai`. It starts
 `claude --model sonnet --advisor opus` for this session. Sonnet edits files,
 runs checks and can ask Opus for guidance on a difficult decision. `Explore`
-uses Haiku for file searches. In an application built from this template,
-ask it to locate a Go port, its implementations and its callers and return
+uses Haiku for file searches. In a project built from this template,
+ask it to locate a behaviour, its implementations and its callers and return
 file and line references.
 
 To use the same models when starting from VS Code, merge these two keys
@@ -381,12 +460,12 @@ Type `/` in Claude Code to list them.
 
 | Use | Type |
 | --- | --- |
-| Implement a feature end to end | `/implement-feature Add GET /api/v1/customers/{id} returning the customer or 404` |
-| Fix a bug test-first | `/fix-issue Creating a customer with a duplicate email returns 500 instead of 409` |
+| Implement a feature end to end | `/implement-feature Add a supervised importer that retries failed files with backoff` |
+| Fix a bug test-first | `/fix-issue The session process loses its state when a tool call times out` |
 | Review pending changes | `/review-changes` (or `/review-changes main..HEAD`, or file paths) |
-| Add tests | `/add-tests internal/usecase/customer` |
-| Hand-written mock of a port | `/add-mock CustomerRepository` |
-| New configuration setting | `/add-config server.max_body_bytes int64 request body limit, default 1 MiB, optional` |
+| Add tests | `/add-tests lib/my_app/billing.ex` |
+| Hand-written double of a behaviour | `/add-mock MyApp.Mailer` |
+| New configuration setting | `/add-config IMPORT_CONCURRENCY integer parallel imports, default 10, optional` |
 | Dependency audit | `/audit-deps` |
 | Run the definition-of-done checks | `/validate` |
 | Bootstrap the template | `/bootstrap-project` |
@@ -405,7 +484,7 @@ method: README, [Add-ons](README.md#add-ons)). See what you have with
 
 | Add-on | How to use it | Notes for this repository |
 | --- | --- | --- |
-| `ponytail` | Always on. `/ponytail lite\|full\|ultra\|off` changes the level; `/ponytail-review` reviews the current diff, `/ponytail-audit` the whole repository | Aims for the smallest change that solves the task and prefers what the project already has over the standard library, which matches the "use gobox first" rule. Its band (cost, tokens, agent time above the prompt) shows in the terminal CLI, not in the VS Code panel; `/ponytail band` hides it. Task data stays local in `~/.config/ponytail/band/`; no webhook is configured |
+| `ponytail` | Always on. `/ponytail lite\|full\|ultra\|off` changes the level; `/ponytail-review` reviews the current diff, `/ponytail-audit` the whole repository | Aims for the smallest change that solves the task and prefers what the project already has and the standard library, which matches the rule in `.claude/rules/elixir.md`. Its band (cost, tokens, agent time above the prompt) shows in the terminal CLI, not in the VS Code panel; `/ponytail band` hides it. Task data stays local in `~/.config/ponytail/band/`; no webhook is configured |
 | `grill-me` | `/grill-me` before `/implement-feature`, to settle open decisions | Asks in rounds, with a recommended answer for each question, and looks up in the code what it can answer itself |
 | `caveman` | `/caveman` or "caveman mode"; "stop caveman" or "normal mode" to go back | Shortens prose only: code, commands, paths and error messages stay exact. Off until you call it |
 | `agent-browser` | Ask Claude to open a page, check a UI or take a screenshot. The CLI is on your PATH too: `agent-browser open example.com`, `agent-browser snapshot -i`, `agent-browser close` | Its skill tells Claude to prefer it over other web tools, so Claude may open a browser where a plain fetch would do; say so if you want otherwise. Chrome is downloaded again on each new container |
@@ -457,10 +536,10 @@ selection after resuming. Ponytail, Caveman and ECC remain optional.
 
 | Behavior | Examples |
 | --- | --- |
-| Runs without asking | `go build/vet/test`, `golangci-lint`, `make test/lint/swagger`, read-only Git |
-| Asks first | `git push`, `git reset --hard`, `git clean`, `make build/deploy`, and write options of the commands above: `go env -w/-u`, `gofmt -w`, `go build -o`, `go test` output and profile files, `golangci-lint run --fix`, `git diff/log/show --output` |
-| Denied | Reading `.devcontainer/.env.local`, `configs/api.yml`, `.env*` |
-| Blocked by the hook | `--no-verify`, deleting `/go/bin`, `/go/pkg`, `~/.claude` or `.git`, printing secret files |
+| Runs without asking | `mix compile`, `mix test`, `mix format --check-formatted`, Credo, Dialyzer, Sobelow, dependency queries, the matching `make` targets, read-only Git |
+| Asks first | `git push`, `git reset --hard`, `git clean`, `make build/deploy`, `mix ecto.drop/reset/rollback`, `mix hex.publish`, installing archives or escripts, and write options of the commands above: `mix credo gen.*`, `mix sobelow --mark-skip-all`, `git diff/log/show --output` |
+| Denied | Reading `.devcontainer/.env.local`, `config/*.secret.exs`, `.env*` |
+| Blocked by the hook | `--no-verify`, deleting `~/.mix`, `~/.hex`, `~/.claude` or `.git`, printing secret files |
 
 When the hook blocks a command, Claude explains why it needed it. If you
 agree, run the command yourself. Personal permission tweaks go in
@@ -469,12 +548,17 @@ agree, run the command yourself. Personal permission tweaks go in
 
 ### MCP servers
 
-None is active by default. The fastest useful one is `gopls` (Go code
-intelligence, no credentials):
+None is active by default. The most useful one here is `elixir-ls`, the MCP
+server inside ElixirLS (definitions, docs, types and module dependencies, no
+credentials):
 
-```sh
-claude mcp add --scope local gopls -- gopls mcp
-```
+1. Set `elixirLS.mcpEnabled` to `true` in the VS Code settings of the container
+   and restart ElixirLS. It listens on port 3789 while the window is open.
+2. Register it for yourself:
+
+   ```sh
+   claude mcp add-json elixir-ls "$(jq -c '.mcpServers["elixir-ls"]' .mcp.example.json)" --scope local
+   ```
 
 To share it with the team, or to enable GitHub or Context7, follow README,
 [MCP servers](README.md#mcp-servers). Check with `/mcp` inside Claude Code.
@@ -483,7 +567,10 @@ To share it with the team, or to enable GitHub or Context7, follow README,
 
 Codex, Cursor, Copilot and other agents read `AGENTS.md` at the repository
 root. It points to the rules and references under `.claude/` as plain
-Markdown files, so those agents can follow the same conventions.
+Markdown files, so those agents can follow the same conventions. The template
+does not install their CLIs. To use Codex in the container, install it there
+(Node.js is available after `make ai-setup`) and start it at the repository
+root. The named sessions, subagents and hooks are specific to Claude Code.
 
 ## 8. Manage the optional AI tooling
 
@@ -509,26 +596,26 @@ enabling it, and section 9 for how to use it here.
 [ECC](https://github.com/affaan-m/ECC) is a generic, multi-language plugin
 (version 2.2.3: 72 agents, 328 skills, 99 commands, plus hooks). Nothing in
 the repository has to change to use it: once installed, all of it is
-available under the `ecc:` namespace. Only a few pieces matter for a Go
-backend, and some of them conflict with this repository's rules.
+available under the `ecc:` namespace. Only a few pieces matter for an
+Elixir project, and some of them conflict with this repository's rules.
 
 ### Recommended daily workflow
 
-Use Ponytail full mode for ordinary Go work and ECC on demand with minimal
+Use Ponytail full mode for ordinary work and ECC on demand with minimal
 hooks. The installer prints these recommendations without changing user
 preferences. Keep project guardrails active.
 
 | Task | Workflow |
 | --- | --- |
-| Small bug or feature | Existing code, gobox and standard library first; minimal coherent change; native validation |
-| Complex or cross-package feature | Plan mode or ECC planning; implementation; targeted review; validation |
-| Substantial diff | Native review; Ponytail simplicity review if available; ECC Go specialist only for a concrete gap |
+| Small bug or feature | Existing code, standard library and OTP first; minimal coherent change; native validation |
+| Complex or cross-context feature | Plan mode or ECC planning; implementation; targeted review; validation |
+| Substantial diff | Native review; Ponytail simplicity review if available; an ECC specialist only for a concrete gap |
 | Repository simplification | Explicit Ponytail audit; agree on scope; implement and validate |
 
-Preserve Go API contracts, architectural boundaries, error semantics,
-cancellation, concurrency safety and tests. Do not introduce service layers
+Preserve public contracts, boundaries, error semantics, supervision and
+tests. Do not introduce processes or layers
 into libraries or CLI projects without a requirement. Skip unrelated
-language and UI specialists. Use `/context` to inspect usage, `/compact`
+language specialists. Use `/context` to inspect usage, `/compact`
 at logical milestones and `/clear` between independent tasks after retaining
 needed decisions. Compare token usage, diff size, dependencies and
 regressions across comparable tasks rather than minimizing lines alone.
@@ -574,8 +661,8 @@ limitation and review directly.
 
 | Component | How |
 | --- | --- |
-| Commands and skills | Type `/ecc:<name>`, e.g. `/ecc:go-review`, `/ecc:plan "Add customer import"` |
-| Subagents | Claude may delegate to them based on their description. Ask explicitly with `@agent-ecc:<name>` or "use the ecc:go-reviewer agent" |
+| Commands and skills | Type `/ecc:<name>`, e.g. `/ecc:plan "Add customer import"` |
+| Subagents | Claude may delegate to them based on their description. Ask explicitly with `@agent-ecc:<name>` or "use the ecc:planner agent" |
 | Hooks | Run automatically in every session, alongside the project's hook |
 
 The prefix keeps ECC apart from the repository: `code-reviewer` is the
@@ -588,25 +675,23 @@ Start with the repository's own tool; use ECC as a complement.
 | Need | Repository first | ECC complement |
 | --- | --- | --- |
 | Plan a large change | Plan mode, then `/implement-feature` | `/ecc:plan "<feature>"`: a written plan from the `planner` agent before any code |
-| Review changes | `/review-changes` | `/ecc:go-review`: a second review focused on Go idioms, concurrency and error handling (`go-reviewer` agent) |
-| Fix build, vet or lint errors | `/validate` to see the failures | `/ecc:go-build`: minimal fixes by the `go-build-resolver` agent |
-| Test patterns | `/add-tests`, `/fix-issue` | `/ecc:golang-testing`: table-driven tests, benchmarks, fuzzing |
-| Go idioms | `.claude/rules/go.md` | `/ecc:golang-patterns` |
+| Review changes | `/review-changes` | The generic `ecc:code-reviewer` agent for a second opinion |
+| Fix compile or analysis errors | `/validate` to see the failures | Rarely needed: compiler, Credo and Dialyzer messages name the cause |
+| Test patterns | `/add-tests`, `/fix-issue` | Generic TDD guidance; ExUnit specifics are in `.claude/rules/testing.md` |
+| Elixir idioms, OTP | `.claude/rules/elixir.md`, `.claude/rules/otp.md` | Check `/ecc:` for Elixir entries in your installed version; ECC focuses on other languages |
 
 ### Conflicts and which side wins
 
 The repository's `AGENTS.md`, `CLAUDE.md` and `.claude/rules/` win when ECC
 says something different; `CLAUDE.md` tells Claude so. Known differences:
 
-- **Coverage.** `/ecc:go-test` and the `tdd-guide` agent aim for 80%+
-  coverage. This repository has no coverage gate unless a task asks for one
+- **Coverage.** ECC's `tdd-guide` agent aims for 80%+ coverage. This repository has no coverage gate unless a task asks for one
   (`.claude/rules/testing.md`); treat the number as a suggestion.
-- **Proactive agents.** The descriptions of `go-reviewer`, `code-reviewer`,
-  `planner` and `tdd-guide` ask Claude to use them proactively. If Claude
+- **Proactive agents.** The descriptions of `code-reviewer`, `planner` and `tdd-guide` ask Claude to use them proactively. If Claude
   delegates to them where you expected the repository's workflow, name the
   tool you want (`/implement-feature`, `/review-changes`).
-- **Architecture.** ECC's patterns are generic and don't know gobox or this
-  project's layers. Follow `AGENTS.md` and `.claude/docs/gobox.md`.
+- **Architecture.** ECC's patterns are generic and often assume classes, mutable
+  state or mocks. Follow `AGENTS.md` and `.claude/rules/otp.md`.
 - **Rule packs.** Don't copy ECC's `common` rule pack into `~/.claude/rules`
   (README, [AI tooling](README.md#ai-tooling)).
 
@@ -667,37 +752,51 @@ and commands in `CLAUDE.md`.
 Docker is not available inside the dev container: run these on the host.
 
 ```sh
-make build PROJECT_NAME=my-service VERSION=1.2.0   # image my-service-api:1.2.0
-make deploy PROJECT_NAME=my-service VERSION=1.2.0  # docker push my-service-api:1.2.0
+make build PROJECT_NAME=my-service VERSION=1.2.0   # image my-service:1.2.0
+make deploy PROJECT_NAME=my-service VERSION=1.2.0  # docker push my-service:1.2.0
 ```
 
-- `make deploy` pushes the image name as built, which targets Docker Hub.
-  For another registry, `docker tag` the image with the registry prefix and
-  push that name (`.claude/skills/deploy/deploy-config.md`).
-- The container runs `/usr/local/bin/<name> -config /<name>/config.yml`.
-  Mount the real config file there; it is never baked into the image.
-- Known template issues to fix first (both listed in the bootstrap
-  checklist): `.dockerignore` excludes `scripts/` while the Dockerfile copies
-  `scripts/sh/healthcheck.sh`, so the build fails; and the healthcheck uses
-  port 3001 while `configs/api.example.yml` uses 8081.
+- The image is built with the Elixir and OTP pair selected for the dev
+  container. It contains a release, so it needs neither Elixir nor Erlang.
+- `make deploy` pushes the image name as built, which targets Docker Hub. For
+  another registry include it in `PROJECT_NAME` in both commands
+  (`.claude/skills/deploy/deploy-config.md`).
+- Pass settings as environment variables. Set `RELEASE_COOKIE` too: the cookie
+  generated by `mix release` is stored in the image. A Phoenix example:
+
+  ```sh
+  docker run --rm -p 4000:4000 \
+    -e RELEASE_COOKIE -e SECRET_KEY_BASE -e PHX_HOST=example.com \
+    my-service:1.2.0
+  ```
+
+- The health check asks the running node for its process ID, which works for
+  any application. Set `HEALTHCHECK_URL` (e.g. `http://localhost:4000/health`)
+  to check an HTTP endpoint. It is required with `RELEASE_DISTRIBUTION=none`.
+- Other release commands: `docker run --rm my-service:1.2.0 eval "..."` and
+  `docker exec -it <container> /app/bin/app remote`.
+- `RELEASE_NAME=... make build` selects one of several releases.
+- To try the release without an image, run `make release` in the dev container.
 - In Claude Code, `/deploy` runs the pre-flight checks and asks before
   building or pushing.
 
 ## 12. Persistent data and resets
 
-Three named volumes survive rebuilds:
+Four named volumes survive rebuilds:
 
 | Volume | Mounted at | Holds |
 | --- | --- | --- |
-| `go_bin` | `/go/bin` | Go tools (`make setup-go` keeps them across rebuilds; update one with `GOTOOLCHAIN=auto go install <package>@latest`) |
-| `go_pkg` | `/go/pkg` | Module and build cache, downloaded toolchains |
+| `mix_home` | `/home/vscode/.mix` | One directory per toolchain with Hex, rebar3, `phx_new`, Dialyzer PLTs and the compiled ElixirLS |
+| `hex_home` | `/home/vscode/.hex` | Downloaded packages and Hex authentication |
+| `ruflo_data` | `/home/vscode/.ruflo-project` | Ruflo CLI and memory, empty while the profile is `off` |
 | `claude_code` | `/home/vscode/.claude` | Claude Code credentials, settings, history, plugins |
 
 - Sign out of Claude Code: `/logout` inside Claude Code.
 - Full reset: close VS Code, find the project's volumes with
   `docker volume ls` (their names start with the Compose project name) and
   remove them with `docker volume rm`. You will need to sign in to Claude
-  Code again, and Go tools and modules will be downloaded again.
+  Code again, and archives, packages and PLTs will be created again.
+- Directories of toolchains you no longer use can be removed from `~/.mix`.
 - Free disk space used by old image layers: `docker builder prune` on the
   host.
 
@@ -707,7 +806,7 @@ Three named volumes survive rebuilds:
 | --- | --- |
 | Container doesn't start; Compose says `.env.local` is not found | Create it: `cp .devcontainer/.env.example .devcontainer/.env.local` |
 | Changed `.env.local` but nothing changed | Run **Dev Containers: Rebuild Container**; env files are read when the container is created |
-| Port 3000 already allocated | Another container from this template is running. Stop it or change the published port in `docker-compose.yml` |
+| Port 4000 already allocated | Another container from this template is running. Stop it or change the published port in `docker-compose.yml` |
 | Build log shows "AI tooling setup incomplete" | Usually network or proxy. Fix it and run `make ai-setup`; the rest of the container works |
 | `make ai-setup` fails while installing Node.js | `.devcontainer/setup/node.sh` downloads Node.js from nodejs.org (the orchestration checks, ECC and add-ons need it; add-ons need 22.20 or later). Allow access to nodejs.org through your proxy and retry |
 | agent-browser can't start Chrome | Run `agent-browser install --with-deps` again; it reinstalls the browser and its system libraries |
@@ -716,8 +815,13 @@ Three named volumes survive rebuilds:
 | `claude mcp list` warns `Missing environment variables` | Set the variable in `.devcontainer/.env.local` and rebuild |
 | ECC's `chrome-devtools` MCP server shows as failed | Expected: it needs Chrome and `npx`, which this container doesn't have. Harmless |
 | A Bash command was blocked by `validate-bash.sh` | Intended guardrail (section 7). Run the command yourself if you really need it |
-| `go mod tidy` or `go get` can't reach private modules | Check the private proxy variables (section 4), then rebuild |
-| `make build` fails on `healthcheck.sh` | Known template issue (section 11) |
-| Container creation stops with an error from `make setup` | A required step failed (Git, Go module or tools, shell). Fix the cause and run `make setup`, or only the failed step, in the container terminal |
+| `make ...` says there is no `mix.exs` | Create the project with `make new` (section 6) |
+| A private package is not found or returns 403 | Run `make setup-private`; the Hex token lasts about 25 minutes. Check the variables in section 4 |
+| Strange compile errors after changing the Elixir and OTP pair | Rebuild the container, then `make clean`. If a package with native code still fails, delete `deps/` and run `make deps` |
+| The Phoenix page does not open on the host | The endpoint must listen on `0.0.0.0` in `config/dev.exs`; `make new` sets it |
+| Phoenix cannot connect to the database | `localhost` is the dev container. Use the service or host name of the database |
+| `make security` reports a missing Content-Security-Policy | A real finding in new Phoenix projects: define a policy (section 6) |
+| ElixirLS shows nothing for a while | It compiles itself on the first start. Follow the "ElixirLS" output channel |
+| `make release` fails in an umbrella | Declare `releases:` in the root `mix.exs` (section 6) |
+| Container creation stops with an error from `make setup` | A required step failed (Git, private access, Hex and dependencies, shell). Fix the cause and run `make setup`, or only the failed step, in the container terminal |
 | `make setup-...` says it runs inside the dev container | Setup targets change global Git and system settings, so they refuse to run on the host. Use `make init` there |
-| Private modules fail after the container restarted | nginx stopped with the container: run `make setup-proxy` |
