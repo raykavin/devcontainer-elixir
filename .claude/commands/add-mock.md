@@ -1,42 +1,40 @@
 ---
-description: Write a hand-written functional mock (struct with func fields) for a port interface, with a compile-time interface check.
-argument-hint: "<Interface name> [package path]"
+description: Write a hand-written test double for a behaviour, passed explicitly to the code under test.
+argument-hint: "<Behaviour module> [test path]"
 disable-model-invocation: true
 ---
 
-# Add a functional mock
+# Add a test double
 
-Interface: $ARGUMENTS
+Behaviour: $ARGUMENTS
 
-1. Find the interface (usually in `internal/port/`). If the name is
-   ambiguous, list the candidates and ask.
-2. Placement:
-   - used by tests of a single package: a `_test.go` file in that package
-     (e.g. `mocks_test.go`);
-   - shared by several packages: a `mocks` package next to the interface
-     (e.g. `internal/port/mocks/<interface>.go`, package `mocks`).
-   Reuse an existing mock of the same interface instead of creating a
-   second one.
-3. Shape, one `func` field per method:
+1. Find the behaviour (`@callback` definitions). If the name is ambiguous,
+   list the candidates and ask. If the boundary has no behaviour yet, propose
+   one with only the callbacks its callers use.
+2. Check how the caller receives its implementation. Prefer an argument or
+   option with the real module as default. If it is hard-coded, report that and
+   propose the change instead of patching modules globally.
+3. Placement: inside the test file when one file uses it; under `test/support/`
+   when several do (`elixirc_paths(:test)` must include that directory).
+   Reuse an existing double of the same behaviour.
+4. Shape: implement every callback with `@impl true` and tell the test process
+   what happened, so tests stay `async: true`:
 
-   ```go
-   // UserRepositoryMock is a functional mock of port.UserRepository.
-   type UserRepositoryMock struct {
-       FindByIDFunc func(ctx context.Context, id uint) (*entity.User, error)
-   }
+   ```elixir
+   defmodule MyApp.MailerStub do
+     @behaviour MyApp.Mailer
 
-   func (m *UserRepositoryMock) FindByID(ctx context.Context, id uint) (*entity.User, error) {
-       if m.FindByIDFunc == nil {
-           panic("UserRepositoryMock.FindByID called but FindByIDFunc is not set")
-       }
-       return m.FindByIDFunc(ctx, id)
-   }
-
-   var _ port.UserRepository = (*UserRepositoryMock)(nil)
+     @impl true
+     def deliver(message) do
+       send(self(), {:delivered, message})
+       {:ok, message}
+     end
+   end
    ```
 
-   Copy method signatures exactly (parameter names included). Interfaces
-   embedding other interfaces get every embedded method.
-4. Don't add a mock generator (mockgen or similar); the repository uses
-   hand-written mocks only (`.claude/rules/testing.md`).
-5. Run `go build ./...` and `go vet ./...` and report the file created.
+   When the caller runs in another process, pass the test pid through an
+   option instead of using `self()`.
+5. Don't add Mox or another library unless the project already uses it
+   (`.claude/rules/testing.md`).
+6. Run `mix compile --warnings-as-errors` and the affected tests, and report
+   the file created.

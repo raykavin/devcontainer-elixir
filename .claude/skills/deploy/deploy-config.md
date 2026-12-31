@@ -4,46 +4,55 @@
 
 | Target | Runs | Variables |
 | --- | --- | --- |
-| `make build` | `docker build -f Dockerfile --build-arg APP_NAME=$(PROJECT_NAME) -t $(PROJECT_NAME)-api:$(VERSION) .` | `PROJECT_NAME` (default `my-app`), `VERSION` (default `1.0.0`) |
-| `make deploy` | `scripts/sh/deploy.sh $(PROJECT_NAME)-api $(VERSION)` → `docker push <image>:<version>` | same |
+| `make build` | `scripts/sh/build.sh $(PROJECT_NAME) $(VERSION) $(ELIXIR_OTP)` → `docker build` | `PROJECT_NAME` (default `my-app`), `VERSION` (default `1.0.0`), `ELIXIR_OTP` (read from `docker-compose.yml`), `RELEASE_NAME` (environment, optional) |
+| `make deploy` | `scripts/sh/deploy.sh $(PROJECT_NAME) $(VERSION)` → `docker push <image>:<version>` | `PROJECT_NAME`, `VERSION` |
 
-`scripts/sh/build.sh <image> <version>` is an equivalent standalone script.
+`VERSION` tags the image. The release version comes from `mix.exs`; keep both
+aligned.
 
 ## Image (`Dockerfile`)
 
-- Build stage `golang:1.26-alpine3.22`, `CGO_ENABLED=1` (needed by the SQLite
-  driver), entrypoint `cmd/api/main.go` (`GO_BUILD_ENTRYPOINT`), extra flags
-  via `GO_BUILD_FLAGS`.
-- Runtime stage `alpine:3.22`, non-root user `APP_NAME` (uid/gid 1001),
-  timezone from `TZ`, logs in `/var/log/<APP_NAME>`.
-- Starts `/usr/local/bin/<APP_NAME> -config <APP_HOME>/config.yml`: mount the
-  real config file at `/<APP_NAME>/config.yml`; it is never baked into the image.
-- `HEALTHCHECK` runs `scripts/sh/healthcheck.sh` (`wget` on
-  `http://localhost:${HEALTH_SERVER_LISTEN_PORT:-3001}/healthz`).
+- Build stage `elixir:<pair>-slim`: locked production dependencies, compile,
+  Phoenix assets when the project defines `assets.deploy`, `mix release`.
+- Runtime stage `debian:trixie-slim`, non-root user `app` (uid/gid 1001),
+  release in `/app`, timezone from `TZ`. Erlang is inside the release.
+- `/app/bin/app` is a link to the release command, whatever its name. The
+  entrypoint is that command with `start` as default argument:
+
+  ```sh
+  docker run --rm <image> eval "MyApp.Release.migrate()"
+  docker exec -it <container> /app/bin/app remote
+  ```
+
+- `PHX_SERVER=true` starts Phoenix endpoints; other releases ignore it.
+- `HEALTHCHECK` asks the node for its process ID. With `HEALTHCHECK_URL` set
+  it requests that URL instead.
+
+## Runtime environment
+
+| Variable | When |
+| --- | --- |
+| Variables read by `config/runtime.exs` | Always; for Phoenix `SECRET_KEY_BASE`, `PHX_HOST`, `PORT`, and `DATABASE_URL` with Ecto |
+| `RELEASE_COOKIE` | Always with distribution enabled. The generated cookie is stored in the image |
+| `RELEASE_DISTRIBUTION`, `RELEASE_NODE` | Clusters (`name`), or `none` to disable distribution and remote commands |
 
 ## Registry naming
 
-`deploy.sh` pushes `<PROJECT_NAME>-api:<VERSION>` exactly as built, which
-targets Docker Hub. To push elsewhere, tag first and push the tagged name:
+`deploy.sh` pushes `<PROJECT_NAME>:<VERSION>` exactly as built, which targets
+Docker Hub. To push elsewhere, include the registry in the name of both calls:
 
 ```sh
-docker tag my-app-api:1.2.0 registry.example.com/team/my-app-api:1.2.0
-docker push registry.example.com/team/my-app-api:1.2.0
+make build  PROJECT_NAME=registry.example.com/team/my-app VERSION=1.2.0
+make deploy PROJECT_NAME=registry.example.com/team/my-app VERSION=1.2.0
 ```
-
-Don't put the registry into `PROJECT_NAME`: it is also the binary and user
-name inside the image.
 
 ## Pre-flight checks
 
 - [ ] `/validate` passed for the commit being built; working tree clean.
-- [ ] Every `COPY` source exists and is not excluded by `.dockerignore`.
-      **Known template issue:** `.dockerignore` excludes `scripts/`, but the
-      Dockerfile copies `scripts/sh/healthcheck.sh`, so the build fails until
-      one of them changes (requires approval: it alters the build).
-- [ ] The healthcheck port matches `application.health_server_listen_port`
-      (template: script defaults to 3001, `configs/api.example.yml` uses 8081;
-      set `HEALTH_SERVER_LISTEN_PORT` at runtime or align them).
+- [ ] `mix.lock` is committed.
+- [ ] Umbrella: the release is declared in the root `mix.exs`.
+- [ ] Migrations of this version are compatible with the running version.
 - [ ] No secrets in the build context (`.dockerignore` excludes
-      `.devcontainer/`, `.env*` and `configs/`).
+      `.devcontainer/`, `.env*` and `config/*.secret.exs`) and none read at
+      compile time.
 - [ ] The version tag was never pushed before.

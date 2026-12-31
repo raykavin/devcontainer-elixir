@@ -1,6 +1,6 @@
 ---
-description: Add or complete tests for a package, file or function following the repository's testing rules, then run them with the race detector.
-argument-hint: "<package path, file or function>"
+description: Add or complete ExUnit tests for a module, file or function following the repository's testing rules, then run them.
+argument-hint: "<module, file or function>"
 disable-model-invocation: true
 ---
 
@@ -8,25 +8,21 @@ disable-model-invocation: true
 
 Target: $ARGUMENTS
 
-1. Read `.claude/rules/testing.md` and the target code. Identify its layer
-   and the behavior worth protecting: happy path, business errors, input
-   validation, edge cases, and for HTTP handlers the required cases
-   (unauthorized/forbidden, success, 400, 404 when applicable).
-2. Check existing tests in the package and reuse their helpers and style
-   before creating new ones.
+1. Read `.claude/rules/testing.md` and the target code. Identify the behavior
+   worth protecting: happy path, business errors, edge cases, the required
+   cases for endpoints and LiveViews, and crash or restart behavior for
+   processes.
+2. Check the existing tests and `test/support/`; reuse their helpers and style.
 3. Write tests:
-   - stdlib `testing`, `TestXxx_Scenario` names, `t.Run` subtests,
-     table-driven when several inputs share the same assertions;
-   - test doubles in the rule's order of preference: hand-written
-     functional mocks of `port` interfaces (shape and placement in
-     `.claude/commands/add-mock.md`), testify only if the project already
-     uses it, in-memory SQLite for repositories and transactions;
-   - assert on behavior and returned errors (`errors.Is`), not on
-     implementation details.
-4. Run `go test -race -run '<TestName>' ./<package>/...` until green, then
-   `go vet ./...`.
+   - `describe "function/arity"`, names that state the behavior, pattern
+     matching assertions, `async: true` unless global state prevents it;
+   - `start_supervised!/1` for processes and `assert_receive` for messages,
+     never `Process.sleep/1`;
+   - test doubles in the rule's order of preference
+     (`.claude/commands/add-mock.md`).
+4. Run `mix test path/to/file_test.exs` until green, then repeat it with
+   `--repeat-until-failure 20` if processes are involved.
 5. Don't change production code to make it testable without asking. If the
-   code is hard to test (hidden dependencies, global state), report it and
-   propose the refactor.
+   code is hard to test, report why and propose the refactor.
 6. Report the cases covered, the cases deliberately left out and why, and
    the command output summary.

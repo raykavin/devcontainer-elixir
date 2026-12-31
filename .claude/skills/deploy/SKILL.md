@@ -9,7 +9,7 @@ argument-hint: "[version, e.g. 1.2.0]"
 
 Version requested: $ARGUMENTS
 
-Image details, variables and known issues: [deploy-config.md](deploy-config.md).
+Image details, variables and pre-flight checks: [deploy-config.md](deploy-config.md).
 
 ## Steps
 
@@ -23,9 +23,9 @@ Image details, variables and known issues: [deploy-config.md](deploy-config.md).
    `deploy-config.md`; stop and report if one fails.
 5. **Build.** `make build VERSION=<version> PROJECT_NAME=<name>` (asks for
    permission). Report the resulting image tag.
-6. **Push.** Confirm the target registry and tag with the user, tag the image
-   for the registry if needed, then `make deploy VERSION=<version>
-   PROJECT_NAME=<name>` or `docker push <registry>/<image>:<version>`.
+6. **Push.** Confirm the target registry and tag with the user, then `make
+   deploy VERSION=<version> PROJECT_NAME=<name>` with the same name used in
+   the build (it may include the registry).
 7. **Report.** Image reference, digest (`docker inspect --format
    '{{index .RepoDigests 0}}'`), validation results, and anything skipped.
 

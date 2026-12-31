@@ -1,13 +1,13 @@
 ---
 name: bootstrap-project
-description: Turns a fresh clone of this Go devcontainer template into a real service - module rename, cmd/api wiring, configuration, lint, CI and placeholder cleanup - confirming each architectural decision with the user. Use when starting a new project from the template or when asked to set up, bootstrap or initialize the service.
+description: Turns a fresh clone of this Elixir devcontainer template into a real project - Mix project generation, supervision tree, configuration, quality checks, CI and production image - confirming each architectural decision with the user. Use when starting a new project from the template or when asked to set up, bootstrap or initialize the project.
 disable-model-invocation: true
 ---
 
 # Bootstrap a project from the template
 
-Goal: leave the repository compiling, wired, tested and documented for the
-real service, without inventing decisions.
+Goal: leave the repository compiling, tested and documented for the real
+project, without inventing decisions.
 
 ## How to run it
 
@@ -22,11 +22,9 @@ real service, without inventing decisions.
 ## Notes
 
 - `make init` (host) already configured the dev container: project name,
-  Git, Go version, timezone and AI tooling. Don't redo that here; a single
-  answer can be changed later with its `make init-<step>` target.
-- The module path in `go.mod` is still `my-app`; renaming it touches every
-  internal import (`go mod edit -module <path>` + rewrite imports). Do it
-  first, before adding code.
-- Real configuration files (`configs/api.yml`) and `.devcontainer/.env.local`
-  are personal and gitignored: create or edit them only when the user asks,
-  and never write real secrets into them yourself.
+  Elixir and OTP pair, Git, timezone and AI tooling. Don't redo that here; a
+  single answer can be changed later with its `make init-<step>` target.
+- `make new` runs the official generators and keeps existing files. It refuses
+  to run when `mix.exs` exists.
+- `.devcontainer/.env.local` is personal and gitignored: never read it or
+  write real secrets into it.

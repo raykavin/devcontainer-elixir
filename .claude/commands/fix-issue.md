@@ -17,22 +17,22 @@ Workers never invoke orchestration themselves. Small fixes stay direct.
 1. **Understand.** Restate the expected vs. actual behavior in one or two
    sentences. If the report is ambiguous about the expected behavior, ask
    before changing code.
-2. **Locate.** Find the code path involved (gopls MCP tools such as
-   `go_search` / `go_symbol_references` when available, before grepping). Identify the layer that owns the
-   defect (`AGENTS.md`, "Layers and dependencies") and read that area's rule
+2. **Locate.** Find the code path involved (elixir-ls MCP tools such as
+   `find_definition` when available, before grepping). Identify the module and
+   process that own the defect (`AGENTS.md`, "Structure and boundaries") and read that area's rule
    in `.claude/rules/`.
 3. **Reproduce.** Write a test that fails because of the bug, following
    `.claude/rules/testing.md`, and run it to confirm it fails for the
    reported reason. If the bug can't be reproduced in a test (environment,
    timing, external service), explain why and agree on another verification
    before fixing.
-4. **Fix the root cause** with the smallest coherent change, in the layer
-   that owns it. Don't patch symptoms in a handler when the defect is in a
-   use case or adapter. Report unrelated problems you notice instead of
+4. **Fix the root cause** with the smallest coherent change, in the module
+   that owns it. Don't patch symptoms in a controller or LiveView when the
+   defect is in a context, and don't hide a crash with `rescue` or a restart. Report unrelated problems you notice instead of
    fixing them.
-   Prefer existing helpers, gobox and standard library features. Apply
+   Prefer existing helpers, the standard library and OTP. Apply
    Ponytail when enabled, preserving regression tests and required error
-   handling. Use ECC Go build/testing assistance only for non-trivial
+   handling. Use an ECC specialist only for non-trivial
    diagnostic gaps.
 5. **Review.** Apply the risk criteria in `CLAUDE.md`: delegate
    `code-reviewer` for non-trivial fixes and `security-auditor` for

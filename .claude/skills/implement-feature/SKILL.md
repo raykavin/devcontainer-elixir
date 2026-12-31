@@ -1,6 +1,6 @@
 ---
 name: implement-feature
-description: Workflow for implementing or changing a backend feature in this Go service, from requirement to validated, documented change (domain, ports, use case, adapters, wiring, tests, Swagger). Use when asked to add or change an endpoint, use case, entity, repository or external integration.
+description: Workflow for implementing or changing a feature in this Elixir project, from requirement to validated, documented change (domain, processes, persistence, web layer, tests, docs). Use when asked to add or change domain logic, a process or worker, an endpoint, a LiveView, a schema or an external integration.
 argument-hint: "[feature or change description]"
 ---
 
@@ -23,78 +23,76 @@ Keep small or tightly coupled changes direct.
 - Re-read the requirement. If an ambiguity would change the implementation
   (HTTP verb, response shape, need for a transaction, permission name), ask
   before writing code.
-- Decide which layer owns the change: `domain` (rule/invariant), `usecase`
-  (orchestration), `adapter/inbound/http` (API contract),
-  `adapter/outbound` (database/integration).
+- Decide where the change belongs: a pure module (rule), a context's public
+  API (operation), a supervised process (state, concurrency, isolation), the
+  web layer (HTTP or interface contract) or an integration module.
 
-For complex or cross-package changes, use plan mode or ECC planning when
+For complex or cross-context changes, use plan mode or ECC planning when
 available and useful, not both by default. For simple changes, proceed
 directly. Apply only layers relevant to the actual project; do not add
-HTTP, persistence or wiring scaffolding to a library or worker unless
+web, persistence or process scaffolding to a library, CLI or worker unless
 required.
 
 ## 2. Identify affected contracts
 
 - Existing route (request/response shape, status code, verb)? A break needs
   approval (`AGENTS.md`, "Ask for explicit approval before").
-- Database schema? Check whether the project uses `AutoMigrate` or versioned
-  migrations and follow it (`.claude/rules/database.md`).
+- Public functions, structs, message formats or telemetry events used by other
+  contexts, applications or nodes? Keep them compatible.
+- Database schema? Follow `.claude/rules/database.md`.
 - Contract consumed by another service (webhook payload, integration
   format)? Treat it as cross-service and be explicit about compatibility.
 
 ## 3. Find existing examples and building blocks
 
-- Search the repository for a similar implementation first: search/list use
-  cases, find-or-create flows, `TransactionRunner`, authenticated routes.
-- Check gobox before creating any helper or wrapper
-  (`.claude/docs/gobox.md`), and `go.mod` before adding a dependency.
-
-- Apply Ponytail guidance when enabled. Reuse existing packages, gobox and
-  standard library features; introduce abstractions only for concrete needs.
-  Preserve required boundaries, public APIs, error handling and concurrency
-  guarantees.
+- Search the repository for a similar implementation first.
+- Check the standard library, OTP and the packages in `mix.exs` before
+  creating any helper (`.claude/docs/libraries.md`).
+- Apply Ponytail guidance when enabled. Introduce behaviours, macros and
+  processes only for concrete needs.
 
 ## 4. Domain
 
-- Rules and invariants go in `internal/domain` (entity methods, value
-  objects); shared sentinels in `internal/domain/errs`.
-- Rules that depend on external state are use-case orchestration.
+- Rules go in pure functions that return `{:ok, _}` or `{:error, reason}`.
+- The context module exposes the operation; internal modules stay
+  `@moduledoc false`.
 
-## 5. Security
+## 5. Processes
 
-- New route: authentication + an operation-specific permission
-  (`"resource:action"`); CSRF if it accepts the session cookie.
-- Sensitive data (national ID, banking data, personal data) is never logged
-  unredacted. Checklist: `.claude/rules/security.md`.
+- Decide whether a process is needed at all (`.claude/rules/otp.md`).
+- If so, define its supervisor, restart type, strategy, child order, what is
+  lost in a crash and how it is rebuilt.
 
-## 6. Persistence
+## 6. Security and persistence
 
-- New entity/column through the project's schema mechanism; never edit an
-  applied migration.
-- Multi-table writes inside a `TransactionRunner`.
-- `Preload` for associations; `gobox/pagination` for search.
+- New entry point (route, LiveView event, channel, job, message from outside):
+  authentication, an operation-specific authorization and input validation.
+  Rules: `.claude/rules/security.md`.
+- Never log sensitive data unredacted.
+- Schema changes through a new migration; multi-step writes in a transaction.
 
 ## 7. Implement the smallest coherent change
 
-Typical order for a new endpoint:
+Typical order, using only the steps the feature needs:
 
-1. Entity / value object in `internal/domain/`.
-2. Port interface in `internal/port/`.
-3. Use case `internal/usecase/<context>/<operation>.go`.
-4. Repository in `internal/adapter/outbound/<tech>/`.
-5. DTOs in `internal/dto/`, presenter in `.../http/presentation/`,
-   handler in `.../http/handler/` with Swagger annotations.
-6. Route + middleware in `internal/adapter/inbound/http/route.go`.
-7. Wiring in `internal/app/` (`repositories.go` → `usecases.go` →
-   `handlers.go`).
-8. New settings: `internal/config` + `configs/api.example.yml`.
+1. Structs, schemas and pure functions, with their tests.
+2. Migration and queries.
+3. Context functions.
+4. Processes and their place in the supervision tree.
+5. Integrations behind a behaviour when tests need a substitute.
+6. Web layer: route, controller or LiveView, components.
+7. Settings in `config/runtime.exs`.
+
+With a web interface, steps 1 to 5 belong to Sirius and the interface part of
+step 6 to Vega; agree on the context functions and routes first.
 
 Don't refactor unrelated code; list improvement opportunities in the report.
 
 ## 8. Tests
 
-Follow `.claude/rules/testing.md`: endpoint → 401/403, success, 400, 404;
-use case → happy path + business error; concurrency → always tested.
+Follow `.claude/rules/testing.md`: domain function → happy path and business
+error; process → API and crash behavior; endpoint → unauthorized, success,
+invalid, missing; LiveView → main and rejected events.
 
 ## 9. Validate and document
 
@@ -104,15 +102,14 @@ use case → happy path + business error; concurrency → always tested.
   Run independent reviews in parallel when useful. Use Ponytail or ECC
   only for concrete gaps. Consolidate findings and fix in-scope issues
   subject to approval gates before final validation.
-- Run `/validate` (build, vet, lint, race tests, and Swagger when an endpoint
-  changed). Check `@Failure` against error mapping. Repeat affected checks
-  if further edits invalidate their results.
-- Update `README.md` sections (architecture, configuration, API) and the
+- Run `/validate`. Repeat affected checks if further edits invalidate their
+  results.
+- Update `README.md` sections (architecture, configuration, API), `@doc` and the
   agent instructions if the change alters what they describe.
 
 ## 10. Report
 
-State what changed (files, routes, schema), why, the decisions you made (verb,
-migration mechanism, transaction boundaries) and why, remaining risks, and
+State what changed (files, processes, routes, schema), why, the decisions you made (supervision,
+transaction boundaries, contracts) and why, remaining risks, and
 the validation commands with their results, including skipped or failed
 steps. Confirm that any approval-gated operation was approved before it ran.

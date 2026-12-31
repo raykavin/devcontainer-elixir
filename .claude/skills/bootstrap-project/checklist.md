@@ -1,97 +1,89 @@
 # Project bootstrap checklist
 
 Items marked **[decision]** require confirmation from the person responsible.
+Skip sections that do not apply to the project.
 
 ## 1. Architectural decisions
 
-- [ ] Confirm the service's domain and purpose; record it in `README.md`.
-- [ ] **[decision]** Module path (e.g. `github.com/<org>/<service>`).
-- [ ] **[decision]** Entity ID type: `uint` autoincrement (default) or
-      `uuid.UUID` (IDs exposed or generated externally).
-- [ ] **[decision]** Schema strategy: `AutoMigrate` at boot (simple, no
-      history/rollback) or versioned SQL migrations + `cmd/migrator` (safer
-      for critical data).
-- [ ] **[decision]** Asynchronous processing? If yes, plan `cmd/worker`.
-- [ ] **[decision]** Production database (Postgres by default) and whether
-      SQLite stays for local development.
-- [ ] Manual DI in `internal/app/`; no DI framework unless decided otherwise.
+- [ ] Confirm the domain and purpose; record them in `README.md`.
+- [ ] **[decision]** Project type and application name:
 
-## 2. Module and structure
+  | Project | Command |
+  | --- | --- |
+  | Service, worker, event processor, agent platform | `make new` |
+  | Library | `make new TYPE=lib` |
+  | JSON API with Phoenix | `make new TYPE=phoenix ARGS="--no-html --no-assets"` |
+  | Web application with LiveView | `make new TYPE=phoenix` |
+  | Several applications versioned together | `make new TYPE=umbrella` |
+  | Phoenix umbrella | `make new TYPE=phoenix ARGS="--umbrella"` |
+  | CLI | `make new TYPE=lib`, then section 3 |
 
-- [ ] `go mod edit -module <path>` and rewrite `my-app/...` imports; `go mod tidy`.
-- [ ] Wire `cmd/api/main.go`: flags (`-config`) → `config.Load` with the
-      validators the API needs → logger (`infra/log`) → banner
-      (`infra/cli`) → database (`infra/database`) → `internal/app` →
-      business server + health server (`infra/httpserver.Run`) with graceful
-      shutdown on SIGINT/SIGTERM.
-- [ ] Remove or justify placeholders: `internal/port/reader/`,
-      `internal/domain/writer/`, `internal/adapter/outbound/sqlite/`
-      (rename to the real technology), empty `internal/app/*.go` files.
-- [ ] Replace template text: banner in `internal/infra/cli/cli.go`
-      ("Header 1", "Your Company"), README intro.
-- [ ] Makefile targets delegate to `scripts/sh/*.sh`; every referenced path exists.
+- [ ] **[decision]** Database, if any (`--no-ecto` or `--database` in `ARGS`
+      for Phoenix), and where it runs in development.
+- [ ] **[decision]** Is there a web interface? It defines Vega's role
+      (`AGENTS.md`, "Agent team").
+- [ ] **[decision]** One node or a cluster? Distribution changes naming,
+      state ownership and network exposure.
 
-## 3. Configuration and secrets
+## 2. Project
 
-- [ ] `configs/api.example.yml` (+ `worker.example.yml` if needed) with
-      placeholders only; real files stay gitignored (check `.gitignore` has no
-      accidental exception).
-- [ ] Every setting validated at startup (`ValidateX` + `Compose`) and
-      documented in the example file.
-- [ ] Runtime secrets (OIDC client secret, DSN, partner tokens) only in the
-      ignored config file or deploy-time environment variables.
+- [ ] Run `make new ...` and `make check`.
+- [ ] Sketch the supervision tree: children, order, strategy and what each one
+      loses in a crash (`.claude/rules/otp.md`).
+- [ ] Name the contexts and their public modules; remove the generated `hello`
+      example with its test.
 
-## 4. Database
+## 3. CLI projects
 
-- [ ] Connection through `infra/database.Open` (gobox factory).
-- [ ] `BaseModel` embedded in every persisted entity (ID per section 1).
-- [ ] Versioned migrations chosen? `gobox/database/migrate`, `cmd/migrator`,
-      real `.up.sql`/`.down.sql` from the first migration.
-- [ ] `port.TransactionRunner` before the first multi-table write.
-- [ ] Pagination through `gobox/pagination`.
+- [ ] Add `escript: [main_module: MyApp.CLI]` to `project/0` in `mix.exs`.
+- [ ] Implement `MyApp.CLI.main/1` with `OptionParser`; build with
+      `mix escript.build`. The target machine needs Erlang/OTP installed.
+      Use a release when it does not.
 
-## 5. Authentication and authorization
+## 4. Configuration and secrets
 
-- [ ] `gobox/oidcauth` + `gobox/httpserver/middlewares` (auth, CORS, CSRF);
-      login flow with `middlewares.NewAuth` if the API serves a browser app.
-- [ ] Permission naming (`"resource:action"`) defined in a single file.
-- [ ] Decide on rate limiting for public login/webhook routes.
+- [ ] Every deployment setting is read and validated in `config/runtime.exs`
+      and documented in `README.md`.
+- [ ] Development placeholders in `.devcontainer/.env.example`; real values
+      only in `.env.local` or the deployment environment.
 
-## 6. Logging and errors
+## 5. Database (when used)
 
-- [ ] Sensitive fields identified up front; redaction before debug logging.
-- [ ] Error → HTTP status mapping in every handler from the first endpoint.
+- [ ] Host, user and password for development read from the environment.
+- [ ] Release module that runs migrations, and the deploy step that calls it
+      (`.claude/docs/database-patterns.md`).
 
-## 7. Health checks and container image
+## 6. Web (when used)
 
-- [ ] Health server on its own port with `/healthz` (liveness) and, ideally,
-      `/readyz` (readiness) using `gobox/healthcheck`.
-- [ ] `scripts/sh/healthcheck.sh` port matches
-      `application.health_server_listen_port` (template: script defaults to
-      3001, example config uses 8081).
-- [ ] `Dockerfile` `COPY` sources are not excluded by `.dockerignore`
-      (template: `scripts/` is excluded but the healthcheck script is copied).
-- [ ] `make build` and `docker build` succeed on the host.
+- [ ] Authentication approach **[decision]**; authorization per operation.
+- [ ] Error mapping in a fallback controller from the first endpoint.
+- [ ] Allowed origins, CSRF and session settings reviewed.
 
-## 8. Quality
+## 7. Observability
 
-- [ ] `.golangci.yml` with govet, errcheck, staticcheck, ineffassign, unused
-      + gofmt/goimports (golangci-lint v2 schema, `version: "2"`).
-- [ ] First endpoint has authorization/success/invalid-input/not-found tests
-      as the model for the next ones.
-- [ ] CI pipeline running lint + build + test.
+- [ ] Sensitive fields identified up front; `redact: true` and `Inspect`
+      derivations in place.
+- [ ] Logger format and metadata; telemetry events for the main operations.
 
-## 9. Documentation
+## 8. Production image
 
-- [ ] `README.md` sections: Architecture, Configuration, Local execution,
-      Scripts/Makefile, Tests, API documentation.
-- [ ] Swagger from the first endpoint (`make swagger`).
-- [ ] `AGENTS.md` "Template status" section removed or updated, and agent
-      instructions kept in sync with the real structure.
+- [ ] Umbrella: `releases:` declared in the root `mix.exs`.
+- [ ] `make release` works in the container and `make build` on the host.
+- [ ] Health check: default (`pid`) or `HEALTHCHECK_URL`.
+- [ ] `RELEASE_COOKIE` supplied at run time, or `RELEASE_DISTRIBUTION=none`
+      together with `HEALTHCHECK_URL`.
+
+## 9. Quality and documentation
+
+- [ ] CI pipeline that runs `make check` **[decision: provider]**.
+- [ ] `README.md` describes the project: architecture, configuration, running
+      and testing.
+- [ ] `AGENTS.md` "Template status" removed, and its structure section updated
+      to the real modules.
 
 ## 10. Deploy
 
 - [ ] Registry naming decided (see `.claude/skills/deploy/deploy-config.md`).
-- [ ] Kubernetes/Helm/automated rollback only on explicit request.
+- [ ] Orchestrator manifests and automated rollback only on explicit request.
 
 Done when `/validate` passes and the definition of done in `AGENTS.md` holds.
