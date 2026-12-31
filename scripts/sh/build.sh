@@ -1,31 +1,18 @@
-#!/bin/bash
-set -e
+#!/bin/sh
+# Builds the production image. Needs Docker, i.e. runs on the host.
+#
+# Usage: ./build.sh image-name version elixir-otp-tag   (or: make build)
+# Set RELEASE_NAME when mix.exs configures more than one release.
+set -eu
 
-# Usage:
-# ./build.sh image-name version
-
-if [ "$#" -ne 2 ]; then
-  echo "Usage: $0 <image-name> <version>"
+if [ "$#" -ne 3 ]; then
+  echo "Usage: $0 <image-name> <version> <elixir-otp-tag, e.g. 1.20-otp-29>" >&2
   exit 1
 fi
 
-IMAGE_NAME=$1
-VERSION=$2
-TAG="${IMAGE_NAME}:${VERSION}"
-
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-BACKEND_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
-
-echo "Building Docker image: $TAG"
-
-docker build -f "$BACKEND_DIR/Dockerfile" \
-  --build-arg APP_NAME="$IMAGE_NAME" \
-  -t "$TAG" \
-  "$BACKEND_DIR"
-
-if [ $? -eq 0 ]; then
-  echo "Image $TAG built successfully!"
-else
-  echo "Failed to build image $TAG"
-  exit 1
-fi
+cd "$(dirname "$0")/../.."
+echo "Building Docker image: $1:$2 (Elixir $3)"
+docker build -f Dockerfile \
+  --build-arg ELIXIR_OTP="$3" \
+  --build-arg RELEASE_NAME="${RELEASE_NAME:-}" \
+  -t "$1:$2" .

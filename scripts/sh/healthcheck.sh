@@ -1,4 +1,8 @@
 #!/bin/sh
-# Simple healthcheck used by the production image (Dockerfile).
-# Port must match application.health_server_listen_port in config.yml.
-wget -q --spider "http://localhost:${HEALTH_SERVER_LISTEN_PORT:-3001}/healthz" || exit 1
+# Health check of the production image (Dockerfile). With HEALTHCHECK_URL set it
+# requests that URL; otherwise it asks the running node for its process ID, which
+# also works for workers and services without an HTTP endpoint.
+if [ -n "${HEALTHCHECK_URL:-}" ]; then
+  exec curl -fsS -o /dev/null --max-time 5 "$HEALTHCHECK_URL"
+fi
+exec /app/bin/app pid > /dev/null

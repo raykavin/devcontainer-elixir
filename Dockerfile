@@ -1,71 +1,62 @@
-FROM golang:1.26-alpine3.22 AS build
+# Production image: a self-contained release (mix release) on Debian slim.
+# make build passes the toolchain selected for the dev container.
+ARG ELIXIR_OTP=1.20-otp-29
 
-ARG GO_BUILD_ENTRYPOINT="cmd/api/main.go"
-ARG GO_BUILD_FLAGS=""
-ARG APP_NAME="my-app"
-ARG TZ=America/Belem
+FROM elixir:${ELIXIR_OTP}-slim AS build
 
-ENV APP_NAME=${APP_NAME} \
-    TZ=${TZ}
+ARG RELEASE_NAME=""
 
 WORKDIR /build
 
-# Install build dependencies
-RUN apk update && \
-    apk add --no-cache gcc musl-dev tzdata
+# C compiler for dependencies with NIFs, Git for Git dependencies
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends build-essential ca-certificates git && \
+    rm -rf /var/lib/apt/lists/*
+
+RUN mix local.hex --force && mix local.rebar --force
 
 COPY . .
 
-# Build the Go application with CGO enabled
-RUN CGO_ENABLED=1 go build ${GO_BUILD_FLAGS} -o ${APP_NAME} ${GO_BUILD_ENTRYPOINT}
+RUN RELEASE_NAME=${RELEASE_NAME} sh scripts/sh/release.sh --path /release
 
-FROM alpine:3.22 AS runtime
+# Stable command name for the entrypoint and the health check
+RUN ln -s "$(basename /release/releases/*/*.rel .rel)" /release/bin/app
 
-ARG APP_NAME="my-app"
+FROM debian:trixie-slim AS runtime
+
 ARG APP_USER_ID=1001
 ARG APP_GROUP_ID=1001
 ARG TZ=America/Belem
 
-ENV APP_NAME=${APP_NAME} \
-    TZ=${TZ} \
-    APP_HOME=/${APP_NAME} \
-    LOG_DIR=/var/log/${APP_NAME}
+# PHX_SERVER starts the HTTP endpoint of Phoenix releases; others ignore it
+ENV TZ=${TZ} \
+    LANG=C.UTF-8 \
+    PHX_SERVER=true
 
-# Install runtime dependencies
-RUN apk update && \
-    apk add --no-cache ca-certificates tzdata curl wget bash
+# Libraries used by the Erlang runtime, plus curl for HEALTHCHECK_URL
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
+        ca-certificates curl libncurses6 libsctp1 libssl3t64 libstdc++6 tzdata && \
+    rm -rf /var/lib/apt/lists/*
 
 # Set timezone
 RUN ln -snf /usr/share/zoneinfo/${TZ} /etc/localtime && \
     echo ${TZ} > /etc/timezone
 
 # Create non-root user and group
-RUN addgroup -g ${APP_GROUP_ID} ${APP_NAME} && \
-    adduser -D -u ${APP_USER_ID} -G ${APP_NAME} -s /bin/sh ${APP_NAME} && \
-    mkdir -p ${APP_HOME} ${LOG_DIR} && \
-    chown -R ${APP_NAME}:${APP_NAME} ${APP_HOME} ${LOG_DIR}
+RUN groupadd -g ${APP_GROUP_ID} app && \
+    useradd -u ${APP_USER_ID} -g app -d /app -s /usr/sbin/nologin app
 
-# Copy the compiled binary from build stage
-COPY --from=build --chown=${APP_NAME}:${APP_NAME} /build/${APP_NAME} /usr/local/bin/${APP_NAME}
+COPY --from=build --chown=app:app /release /app
+COPY --chmod=755 scripts/sh/healthcheck.sh /usr/local/bin/healthcheck.sh
 
-# Copy healthcheck script if exists
-COPY --chown=${APP_NAME}:${APP_NAME} ./scripts/sh/healthcheck.sh /usr/local/bin/
+USER app
 
-# Make binaries executable
-RUN chmod +x /usr/local/bin/healthcheck.sh
-RUN chmod +x /usr/local/bin/${APP_NAME}
+WORKDIR /app
 
-# Use non-root user
-USER ${APP_NAME}
+HEALTHCHECK --interval=60s --timeout=10s --start-period=15s --retries=3 \
+    CMD ["/usr/local/bin/healthcheck.sh"]
 
-WORKDIR ${APP_HOME}
-
-# Define volumes for data and logs (Optional)
-# VOLUME ["${APP_HOME}", "${LOG_DIR}"]
-
-# Healthcheck configuration
-HEALTHCHECK --interval=60s --timeout=10s --start-period=5s --retries=3 \
-    CMD /usr/local/bin/healthcheck.sh
-
-# Entrypoint and default command
-ENTRYPOINT ["/bin/sh", "-c", "/usr/local/bin/${APP_NAME} -config ${APP_HOME}/config.yml"]
+# Settings come from environment variables read by config/runtime.exs
+ENTRYPOINT ["/app/bin/app"]
+CMD ["start"]

@@ -1,6 +1,7 @@
 # IDE & editors
 .vscode/
 .idea/
+.elixir_ls/
 *.code-workspace
 
 # Docker & deployment
@@ -13,32 +14,32 @@ docker-compose*.yml
 .env
 .env.*
 **/.env.local
+config/*.secret.exs
 
 # AI agent configuration
 .claude/
 .mcp.json
 .mcp.example.json
 
-# Config & scripts
-configs/
-scripts/
-Makefile
-
-# Debug binaries
-__debug_bin*
-*.exe
-*.test
+# Build artifacts and dependencies, rebuilt inside the image
+_build/
+deps/
+cover/
+doc/
+*.ez
+erl_crash.dump
+**/node_modules/
+**/priv/static/assets/
 
 # Version control
 .git/
 .gitignore
 .gitattributes
 
-# Docs
+# Tests, docs and task runner (scripts/sh is used by the Dockerfile)
+**/test/
 *.md
-*.txt
-LICENSE
-docs/
+Makefile
 
 # CI/CD
 .github/
@@ -53,7 +54,3 @@ Thumbs.db
 *.tmp
 tmp/
 temp/
-
-# Others
-configs/
-scripts/

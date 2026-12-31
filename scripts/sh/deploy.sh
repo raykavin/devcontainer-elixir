@@ -1,24 +1,13 @@
-#!/bin/bash
-
-# Usage:
-# ./deploy-image.sh image-name version
+#!/bin/sh
+# Pushes the production image. Needs Docker, i.e. runs on the host.
+#
+# Usage: ./deploy.sh image-name version   (or: make deploy)
+set -eu
 
 if [ "$#" -ne 2 ]; then
-  echo "Usage: $0 <image-name> <version>"
+  echo "Usage: $0 <image-name> <version>" >&2
   exit 1
 fi
 
-IMAGE_NAME=$1
-VERSION=$2
-TAG="${IMAGE_NAME}:${VERSION}"
-
-echo "Pushing Docker image: $TAG"
-
-docker push "$TAG"
-
-if [ $? -eq 0 ]; then
-  echo "Image $TAG pushed successfully!"
-else
-  echo "Failed to push image $TAG"
-  exit 1
-fi
+echo "Pushing Docker image: $1:$2"
+docker push "$1:$2"
