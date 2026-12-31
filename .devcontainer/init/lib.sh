@@ -104,6 +104,21 @@ compose_set() {
   sed_inplace "$COMPOSE_FILE" -e "s|$1: \"[^\"]*\"|$1: \"$2\"|"
 }
 
+set_extension() {
+  # set_extension ID true|false -> uncomments or comments the "ID" line in
+  # customizations.vscode.extensions of devcontainer.json
+  _id="$(printf '%s' "$1" | sed 's/\./\\./g')"
+  if [ "$2" = "true" ]; then
+    sed_inplace "$DEVCONTAINER_JSON" -e "s|^\([[:space:]]*\)//[[:space:]]*\(\"$_id\",\)|\1\2|"
+    grep -Eq "^[[:space:]]*\"$_id\"," "$DEVCONTAINER_JSON" && return 0
+  else
+    sed_inplace "$DEVCONTAINER_JSON" -e "s|^\([[:space:]]*\)\(\"$_id\",\)|\1// \2|"
+    grep -Eq "^[[:space:]]*\"$_id\"," "$DEVCONTAINER_JSON" || return 0
+  fi
+  warn "Could not update the \"$1\" line in $DEVCONTAINER_JSON."
+  echo "      Edit customizations.vscode.extensions by hand." >&2
+}
+
 # --- .env.local -----------------------------------------------------------------
 require_env_file() {
   [ -f "$ENV_FILE" ] && return 0

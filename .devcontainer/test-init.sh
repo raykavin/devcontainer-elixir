@@ -68,19 +68,21 @@ has "$ENV" 'KEEP=1'
 rm "$ENV"
 
 # Full run in the documented order: project, Git, AI, Ruflo, summary, open.
-run init svc.api 1.25 Europe/Lisbon 'Ray K' ray@example.com git@github.com:me/svc.git develop \
+run init svc.api 1.19-otp-28 Europe/Lisbon y 'Ray K' ray@example.com git@github.com:me/svc.git develop \
   y n 'find-skills caveman' balanced n
 has "$ENV" 'PROJECT_NAME=svc.api'
 has "$ENV" 'TZ=Europe/Lisbon'
 has "$ENV" 'GIT_CONFIG_DEV_USERNAME=Ray K'
 has "$ENV" 'GIT_REPO_ADDRESS=git@github.com:me/svc.git'
 has "$ENV" 'GIT_INIT_DEFAULT_BRANCH=develop'
-has "$JSON" '"name": "svc.api DevContainer (Go)"'
+has "$JSON" '"name": "svc.api DevContainer (Elixir)"'
+has "$JSON" '"ELIXIR_INSTALL_PHOENIX": "true"'
+lacks "$JSON" '// "phoenixframework.phoenix",'
 has "$JSON" '"AI_INSTALL_CLAUDE": "true"'
 has "$JSON" '"AI_INSTALL_ECC": "false"'
 has "$JSON" '"AI_ADDONS": "caveman find-skills"'
 has "$COMPOSE" 'container_name: dev_svc.api'
-has "$COMPOSE" 'GO_VERSION: "1.25"'
+has "$COMPOSE" 'ELIXIR_OTP: "1.19-otp-28"'
 has "$COMPOSE" 'TZ: "Europe/Lisbon"'
 has "$PROFILE" 'balanced'
 test -f CLAUDE.local.md
@@ -92,7 +94,7 @@ test "$order" = "Project Git AI Ruflo "
 
 # Re-running with the current values as defaults changes nothing.
 sums > before
-run init '' '' '' '' '' '' '' '' '' '' '' n
+run init '' '' '' '' '' '' '' '' '' '' '' '' n
 sums > after
 cmp -s before after || { diff before after; exit 1; }
 
@@ -111,9 +113,11 @@ run init-git '' '' '' ''
 sums > after
 cmp -s before after || { echo 'init-git did not keep a quoted value'; exit 1; }
 sums > before
-run init-project app 1.26 UTC
-has "$JSON" '"name": "app DevContainer (Go)"'
-has "$COMPOSE" 'GO_VERSION: "1.26"'
+run init-project app 1.20-otp-29 UTC n
+has "$JSON" '"name": "app DevContainer (Elixir)"'
+has "$COMPOSE" 'ELIXIR_OTP: "1.20-otp-29"'
+has "$JSON" '"ELIXIR_INSTALL_PHOENIX": "false"'
+has "$JSON" '// "phoenixframework.phoenix",'
 only_changed "$ENV" "$JSON" "$COMPOSE"
 
 # AI off comments out the extension and clears the add-ons; on restores them
@@ -132,9 +136,9 @@ has "$JSON" '"AI_ADDONS": "ponytail grill-me caveman agent-browser find-skills"'
 test "$(cat CLAUDE.local.md)" = personal
 
 # Invalid answers are asked again; missing input aborts the step unchanged.
-run init-project 'bad name' good 1.99 1.25 'bad zone!' UTC
+run init-project 'bad name' good 1.19-otp-29 1.19-otp-27 'bad zone!' UTC n
 has output 'Invalid value: bad name'
-has output 'Invalid option: 1.99'
+has output 'Invalid option: 1.19-otp-29'
 has "$ENV" 'PROJECT_NAME=good'
 sums > before
 fails init-git 'only one answer'
@@ -146,7 +150,7 @@ run init-open
 hex=$(printf '%s' "$tmp" | od -A n -t x1 | tr -d ' \n')
 test "$(cat code-args)" = "--folder-uri vscode-remote://dev-container+$hex/workspaces/app"
 rm code-args
-run init '' '' '' '' '' '' '' '' '' '' '' y
+run init '' '' '' '' '' '' '' '' '' '' '' '' y
 test -f code-args
 
 echo 'Init checks passed'

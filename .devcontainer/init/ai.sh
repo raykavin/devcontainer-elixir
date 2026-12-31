@@ -39,22 +39,6 @@ ask_addons() {
   done
 }
 
-CLAUDE_EXT_ON='^[[:space:]]*"anthropic\.claude-code",'
-
-set_claude_extension() {
-  # Comments/uncomments the "anthropic.claude-code" line marked
-  # "ai:claude-extension" in customizations.vscode.extensions
-  if [ "$1" = "true" ]; then
-    sed_inplace "$DEVCONTAINER_JSON" -e 's|^\([[:space:]]*\)//[[:space:]]*\("anthropic\.claude-code",\)|\1\2|'
-    grep -Eq "$CLAUDE_EXT_ON" "$DEVCONTAINER_JSON" && return 0
-  else
-    sed_inplace "$DEVCONTAINER_JSON" -e 's|^\([[:space:]]*\)\("anthropic\.claude-code",\)|\1// \2|'
-    grep -Eq "$CLAUDE_EXT_ON" "$DEVCONTAINER_JSON" || return 0
-  fi
-  warn "Could not find the 'ai:claude-extension' line in $DEVCONTAINER_JSON."
-  echo "      Edit customizations.vscode.extensions by hand (\"anthropic.claude-code\")." >&2
-}
-
 section "AI tooling"
 echo "AI tooling (installed inside the dev container; nothing is installed on this host)"
 echo "  Claude Code: official VS Code extension + CLI. You sign in yourself."
@@ -92,7 +76,7 @@ elif [ -n "$AI_ADDONS" ]; then
   warn "No \"AI_ADDONS\" entry in $DEVCONTAINER_JSON; add it to containerEnv by hand:"
   echo "      \"AI_ADDONS\": \"$AI_ADDONS\"" >&2
 fi
-set_claude_extension "$AI_CLAUDE"
+set_extension anthropic.claude-code "$AI_CLAUDE"
 
 # Personal Claude instructions
 if { [ "$AI_CLAUDE" = "true" ] || [ "$AI_ECC" = "true" ]; } \
