@@ -589,6 +589,10 @@ Phoenix projects can also use [Tidewave](https://hexdocs.pm/tidewave), an MCP se
 - The pairs offered by `make init-project` are tags of the official `elixir` image that receive patch releases on rebuild
 - Official Claude Code references: [memory](https://code.claude.com/docs/en/memory), [settings](https://code.claude.com/docs/en/settings), [MCP](https://code.claude.com/docs/en/mcp), [skills](https://code.claude.com/docs/en/skills), [subagents](https://code.claude.com/docs/en/sub-agents), [hooks](https://code.claude.com/docs/en/hooks), [dev containers](https://code.claude.com/docs/en/devcontainer)
 
+## License
+
+[MIT](LICENSE). It covers this template; projects created from it can use another license, as long as the notice stays with the template files they keep.
+
 ---
 
 Built to make Elixir development with AI agents easier.
