@@ -116,7 +116,10 @@ setup: setup-git setup-volumes
 	@$(MAKE) --no-print-directory setup-private setup-elixir setup-shell
 	@echo ""
 	@echo "> Setup completed successfully"
-	@[ -f mix.exs ] && echo "  Run: make run" || echo "  Create the Mix project: make new   (options: make help)"
+	@[ ! -f mix.exs ] || echo "  Run: make run"
+	@if [ ! -f mix.exs ] || [ -f scripts/sh/starter.sha256 ]; then \
+		echo "  Create your project: make new   (replaces the starter; options: make help)"; \
+	fi
 
 # These steps change global Git, shell and system settings: never on the host
 setup-git setup-private setup-volumes setup-elixir setup-shell: require-container

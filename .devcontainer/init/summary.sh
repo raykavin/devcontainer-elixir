@@ -33,6 +33,8 @@ if [ "$AI_CLAUDE" = "true" ] || [ "$AI_ECC" = "true" ]; then
   echo "  - After the container builds, sign in once: run 'claude' or open the Claude Code panel."
   echo "  - If the AI step fails during the build, run 'make ai-setup' in the container."
 fi
-[ -f mix.exs ] || echo "  - Create the Mix project in the container: 'make new' (see 'make help')."
+if [ ! -f mix.exs ] || [ -f scripts/sh/starter.sha256 ]; then
+  echo "  - Create your Mix project in the container: 'make new' (see 'make help'). It replaces the Hello World starter."
+fi
 echo "  - Changed answers on an existing container? Run 'Dev Containers: Rebuild Container'."
 echo ""

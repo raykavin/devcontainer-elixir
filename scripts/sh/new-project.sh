@@ -8,6 +8,7 @@
 #
 # NAME defaults to PROJECT_NAME in snake_case. The generator runs in a temporary
 # directory: files that already exist here (README.md, .gitignore, ...) are kept.
+# The Hello World starter is replaced only while all of its files are unchanged.
 # Credo, Dialyxir and, for Phoenix, Sobelow are added as development
 # dependencies, and the coverage report gets no minimum threshold.
 set -eu
@@ -25,7 +26,25 @@ case "$type" in
   app | lib | umbrella | phoenix) ;;
   *) fail "unknown TYPE '$type' (app, lib, umbrella or phoenix)." ;;
 esac
-[ ! -e mix.exs ] || fail "mix.exs already exists."
+
+# starter.sha256 lists the files of the starter project. mix.lock is not in it,
+# because fetching dependencies may change it.
+manifest=scripts/sh/starter.sha256
+replace_starter=false
+if [ -e mix.exs ]; then
+  if [ ! -f "$manifest" ] || ! sha256sum --check --status "$manifest" 2> /dev/null; then
+    fail "mix.exs already exists and is not the unchanged starter project. Nothing was changed."
+  fi
+  for dir in lib test config apps priv assets rel; do
+    [ -d "$dir" ] || continue
+    extra=$(find "$dir" -type f | while IFS= read -r file; do
+      grep -qF "  $file" "$manifest" || echo "$file"
+    done)
+    [ -z "$extra" ] || fail "these files are not part of the starter project; move them first. Nothing was changed.
+$extra"
+  done
+  replace_starter=true
+fi
 command -v mix > /dev/null 2>&1 || fail "Mix not found; run it inside the dev container."
 printf '%s' "$name" | grep -Eq '^[a-z][a-z0-9_]*$' ||
   fail "invalid name '$name': start with a letter; use lowercase letters, digits and '_' (NAME=...)."
@@ -86,6 +105,16 @@ grep -q ':dialyxir' mix.exs || fail "could not add the development dependencies 
 if [ -f AGENTS.md ]; then
   mkdir -p .claude/docs
   mv AGENTS.md .claude/docs/phoenix.md
+fi
+
+if [ "$replace_starter" = true ]; then
+  log "Removing the unchanged starter project"
+  (
+    cd "$root"
+    grep -v '^#' "$manifest" | while read -r _ file; do rm -f "$file"; done
+    rm -f mix.lock "$manifest"
+    find lib test -depth -type d -empty -delete
+  )
 fi
 
 log "Copying the project to $root"
