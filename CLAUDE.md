@@ -20,11 +20,11 @@ Claude Code-specific guidance to this file.
 
 | Skill | When |
 | --- | --- |
-| `/implement-feature` | Adding or changing an endpoint, use case, entity, repository or integration. |
+| `/implement-feature` | Adding or changing domain logic, a process, an endpoint, a LiveView, a schema or an integration. |
 | `/orchestrate [pattern] <task>` | Coordinate independent work, ordered handoffs or competing hypotheses. |
 | `/validate` | Before reporting any code change as done. |
 | `/handoff [ler\\|focus]` | Save verified session state or read it in a fresh session. User-invoked only. |
-| `/bootstrap-project` | Turning a fresh clone of the template into a real service. User-invoked only. |
+| `/bootstrap-project` | Turning a fresh clone of the template into a real project. User-invoked only. |
 | `/deploy` | Building/pushing the production image. User-invoked only. |
 
 Use the user-invoked `/handoff` skill before clearing a long session or
@@ -44,15 +44,16 @@ procedures that Claude should also pick up on its own belong in skills.
 | --- | --- |
 | `/fix-issue <bug>` | Reproduce with a failing test, fix the root cause, validate. |
 | `/review-changes [range\|paths]` | `code-reviewer` (+ `security-auditor` for sensitive paths) on pending changes; one consolidated, read-only report. |
-| `/add-tests <target>` | Tests for a package, file or function per `.claude/rules/testing.md`. |
-| `/add-mock <Interface>` | Hand-written functional mock of a `port` interface. |
-| `/add-config <key> <type> <purpose>` | New setting: field, `ValidateX`, `configs/*.example.yml`, tests. |
-| `/audit-deps [module]` | Vulnerabilities, available updates, gobox version; report only. |
+| `/add-tests <target>` | ExUnit tests for a module, file or function per `.claude/rules/testing.md`. |
+| `/add-mock <Behaviour>` | Hand-written test double of a behaviour, passed explicitly. |
+| `/add-config <key> <type> <purpose>` | New setting: `config/runtime.exs`, validation, wiring, tests, docs. |
+| `/audit-deps [package]` | Advisories, retired and outdated packages, unused entries; report only. |
 
 ## Subagents (`.claude/agents/`)
 
 Optional named sessions use `/orchestrate sessions` from Polaris. Sirius and
-Vega implement in separate worktrees. Rigel tests acceptance criteria.
+Vega implement in separate worktrees. Vega's scope depends on the project
+(`AGENTS.md`, "Agent team"). Rigel tests acceptance criteria.
 Nash reviews the integrated diff in a dedicated session or via one native
 `code-reviewer` call. This satisfies the general review below. Keep required
 specialist reviews. Only the coordinator delegates.
@@ -60,8 +61,9 @@ specialist reviews. Only the coordinator delegates.
 `make ai` runs Sonnet with Opus as its advisor. The main session owns
 integration and final validation. Keep simple changes direct. For useful
 independent work or explicit coordination use `/orchestrate`. Assign only
-disjoint approved paths to `go-implementer`
-in separate worktrees based on local HEAD. Verify actual worker paths and
+disjoint approved paths to `elixir-implementer`, or to `frontend-implementer`
+for the interface of a project that has one, in separate worktrees based on
+local HEAD. Verify actual worker paths and
 revisions before integration. Leave dependent edits in the main checkout
 when they need uncommitted inputs. Use `evidence-analyst` for independent
 hypotheses. Only explicit mesh and hierarchical requests use `peer-analyst`
@@ -73,14 +75,14 @@ before delivery.
 
 For a scoped search across files, give `Explore` (Haiku) the question and
 relevant paths. Ask for `path:line` references. Handle quick lookups
-directly and prefer `gopls` for Go symbol queries when available. Use each
+directly and prefer the `elixir-ls` MCP tools for symbol queries when available. Use each
 subagent's configured model when delegating.
 
 Project reviewers are the primary review layer. Select them automatically
 after implementation and before final validation, according to risk:
 
 - `code-reviewer` (Sonnet): substantial features, non-trivial fixes,
-  cross-package refactors, changed contracts and explicit code reviews.
+  cross-context refactors, changed contracts, supervision changes and explicit code reviews.
   Review correctness, architecture, reuse, complexity and tests.
 - `security-auditor` (Opus): security-sensitive changes, including
   auth, permissions, inputs, secrets, sensitive data, database queries,
@@ -100,14 +102,17 @@ directly and disclose that limitation. Never claim a review ran if it did not.
 
 ## Guardrails (`.claude/settings.json`)
 
-- Pre-approved: Go build/vet/test, lint, `make test|lint|swagger`,
-  read-only Git. Asks first: `git push`, `git reset --hard`, `git clean`,
-  `make build|deploy`, and the write options of pre-approved commands
-  (`go env -w|-u`, `gofmt -w`, `go build -o`, `go test` output files,
-  `golangci-lint run --fix`, `git diff|log|show --output`). Denied: reading `.devcontainer/.env.local`,
-  `configs/api.yml` and `.env*` files.
+- Pre-approved: compile, tests, format check, Credo, Dialyzer, Sobelow,
+  dependency queries, the matching `make` targets and read-only Git. Asks
+  first: `git push`, `git reset --hard`, `git clean`, `make build|deploy`,
+  `mix ecto.drop|reset|rollback`, `mix hex.publish`, installing archives or
+  escripts, and options of pre-approved commands that write files
+  (`mix credo gen.*`, `mix sobelow --mark-skip-all|--save-config|--out`,
+  `mix test --export-coverage`, `mix hex.audit --output`,
+  `git diff|log|show --output`). Denied: reading
+  `.devcontainer/.env.local`, `config/*.secret.exs` and `.env*` files.
 - `PreToolUse` hook `.claude/hooks/validate-bash.sh` blocks `--no-verify`,
-  deleting the Go/Claude caches or `.git`, and printing local secret files.
+  deleting the Mix, Hex or Claude caches or `.git`, and printing local secret files.
   When a command is blocked, do not look for a workaround; explain why the
   command was needed and let the user decide.
 - `PreToolUse` hook `.claude/hooks/limit-delegation.sh` lets a
@@ -117,13 +122,14 @@ directly and disclose that limitation. Never claim a review ran if it did not.
 
 ## MCP servers
 
-- No server is active by default. `.mcp.example.json` documents `gopls`,
+- No server is active by default. `.mcp.example.json` documents `elixir-ls`,
   GitHub and Context7; a developer enables them in `.mcp.json` or at local
   scope (`README.md`, "MCP servers").
-- When `gopls` is available (pre-approved through `enabledMcpjsonServers`),
-  prefer its tools for Go code intelligence before grepping:
-  `go_workspace`, `go_search`, `go_file_context`, `go_package_api`,
-  `go_symbol_references`, `go_diagnostics`, `go_vulncheck`.
+- When `elixir-ls` is available (pre-approved through
+  `enabledMcpjsonServers`), prefer its tools for code intelligence before
+  grepping: `find_definition`, `find_implementations`, `get_docs`,
+  `get_type_info`, `get_module_dependencies`, `get_environment`. It needs an
+  open VS Code window with `elixirLS.mcpEnabled` set to `true`.
 
 ## Plugins and add-ons
 
@@ -137,22 +143,22 @@ approves, and only globally (`-g`), never into this repository's
 
 ## Development efficiency
 
-Prefer the smallest correct, readable and maintainable Go implementation.
-Inspect existing packages, gobox and the standard library before writing
-helpers or introducing dependencies. Avoid speculative interfaces, wrappers,
-generic abstractions and unrelated refactoring. Preserve public contracts,
-required architectural boundaries, error handling, context cancellation,
-concurrency safety, security and meaningful tests.
+Prefer the smallest correct, readable and maintainable Elixir implementation.
+Inspect existing modules, the standard library and OTP before writing
+helpers or introducing dependencies. Avoid speculative behaviours, macros,
+processes, generic abstractions and unrelated refactoring. Preserve public contracts,
+required architectural boundaries, error handling, supervision,
+message ordering guarantees, security and meaningful tests.
 
 - **Ponytail:** when enabled, apply its simplicity guidance throughout
   implementation. Full mode is recommended for daily work; lite for complex
   architecture and ultra for focused simplification. Respect the selected
   mode. Use read-only Ponytail review for substantial changes and a
   repository-wide audit only when requested.
-- **ECC:** when enabled, use planning for complex or cross-package changes,
-  Go review for concrete gaps in project-native review, and targeted Go
-  build or testing assistance when useful. Prefer the project workflows
-  and avoid unrelated language, UI and browser specialists for Go tasks.
+- **ECC:** when enabled, use planning for complex or cross-context changes
+  and its Elixir or generic review and testing help only for concrete gaps in
+  the project-native review. Prefer the project workflows
+  and avoid unrelated language specialists.
   Minimal hooks are recommended; keep the project's guardrails active.
 - **Caveman:** when installed, enabled and callable by the model, activate
   it for routine development communication unless the developer opts out.
@@ -164,8 +170,8 @@ concurrency safety, security and meaningful tests.
   comments, documentation, specifications, commit messages, PR descriptions,
   or user-facing application content. If unavailable, communicate concisely
   without claiming the skill was invoked.
-- **Context:** prefer gopls when available, scope exploration to affected
-  packages, delegate independent tasks only when useful, and compact at
+- **Context:** prefer elixir-ls when available, scope exploration to affected
+  contexts, delegate independent tasks only when useful, and compact at
   logical milestones while retaining contracts, decisions and pending
   checks. Use fresh sessions for unrelated tasks.
 - **Fallback:** if an optional capability is unavailable, use native
@@ -175,5 +181,5 @@ concurrency safety, security and meaningful tests.
 Scale the workflow to task risk. Small fixes need no separate planner or
 specialist. For libraries, workers and CLI projects derived from this
 template, follow their actual structure and public contracts rather than
-introducing HTTP layers or service scaffolding. Project rules and approval
+introducing web layers, databases or processes. Project rules and approval
 gates take precedence over generic plugin guidance. See MANUAL.md, section 9.

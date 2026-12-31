@@ -7,115 +7,129 @@ this file.
 
 ## Purpose
 
-Template for Go backend services (typically a REST API) built with hexagonal
-architecture, a single dev container, and the shared library
-[`github.com/raykavin/gobox`](https://github.com/raykavin/gobox) for
-cross-cutting concerns (config, logging, HTTP server, OIDC, database,
-pagination, health checks). A real project is created by cloning the template
-and running `make init` on the host; confirm the service's business purpose in
-`README.md` before acting.
+Template for Elixir projects: services and APIs, Phoenix and LiveView
+applications, distributed systems, event processors, workers, AI agent
+platforms, CLIs, libraries and umbrella projects. It provides a single dev
+container, project commands, a production image and agent instructions, and
+does not choose a framework, database or architecture. A real project is
+created by cloning the template, running `make init` on the host and `make new`
+in the container; confirm its business purpose in `README.md` before acting.
 
-**Template status.** The structure and infrastructure wrappers are real; the
-application is not wired yet:
-
-- `cmd/api/main.go` is a placeholder (prints "Hello World").
-- `internal/app/*.go` and `internal/adapter/inbound/http/route.go` are empty package stubs.
-- Directories holding only `.gitkeep` are placeholders for the layers below.
-- Comments in `internal/config/config.go` mention files that do not exist yet
-  (`internal/infra/oidc/flow.go`, `.../http/handler/auth.go`,
-  `.../http/middleware/cors.go`); they describe intended components.
-
-To turn the template into a real service, follow
-`.claude/skills/bootstrap-project/SKILL.md` (module rename, wiring
-`cmd/api`, configuration, lint, CI, placeholder cleanup).
+**Template status.** The repository ships no application code. Without a
+`mix.exs`, the project commands stop with a hint to run `make new`. To turn
+the template into a real project, follow
+`.claude/skills/bootstrap-project/SKILL.md`.
 
 ## Stack
 
-Go 1.26 · Gin (via `gobox/httpserver`) · GORM (via `gobox/database/gorm`),
-SQLite for development, Postgres for production · Viper config (via
-`gobox/config`, YAML) · zerolog (via `gobox/logger`) · OIDC (via
-`gobox/oidcauth`) · swaggo/swag · golangci-lint · Docker multi-stage image ·
-VS Code dev container (Debian, fish shell).
+Elixir 1.20 on Erlang/OTP 29 by default (other pairs through `make
+init-project`) · Mix, Hex, rebar3 · ExUnit · Credo · Dialyzer (Dialyxir) ·
+Sobelow for Phoenix projects · ElixirLS · `mix release` in a Debian slim image ·
+VS Code dev container (Debian, fish shell). Everything else is a project
+decision.
 
-## Layers and dependencies
+## Structure and boundaries
 
-| Layer | Path | Responsibility |
+`make new` creates the standard Mix layout. These are defaults for new code;
+follow the structure the project already has when it differs.
+
+| Part | Path | Responsibility |
 | --- | --- | --- |
-| Entrypoints | `cmd/<binary>/main.go` | Flags, config load, call `internal/app`, start/stop the process. No business logic. One binary per lifecycle (api, worker, migrator). |
-| Composition | `internal/app/` | Manual dependency injection, in order: `databases.go` → `repositories.go` → `services.go` → `usecases.go` → `handlers.go`. |
-| Domain | `internal/domain/{entity,valueobject,errs}` | Entities, value objects, invariants, shared domain sentinels. No I/O. |
-| Ports | `internal/port/` | Interfaces consumed by use cases: repositories, external services, `Logger`. |
-| Use cases | `internal/usecase/<context>/<operation>.go` | One business operation per file; orchestrates domain + ports. |
-| Inbound adapters | `internal/adapter/inbound/http/` | `handler/` (bind, validate, call one use case, map errors), `presentation/` (map results to responses), `route.go` (routes + middleware), `docs/` (generated Swagger). |
-| DTOs | `internal/dto/` | HTTP request/response structs with Gin `binding` tags. |
-| Outbound adapters | `internal/adapter/outbound/<tech>/` | Implement ports (e.g. `sqlite/`, `postgres/`); the only place with GORM queries, drivers and third-party clients. |
-| Infrastructure | `internal/infra/{httpserver,database,log,oidc,cli}` | Thin bootstrapping wrappers over gobox: server config and graceful `Run`, DB `Open`/`Migrate`, `port.Logger` adapter, OIDC client/flow, banner. |
-| Config | `internal/config/` | Typed config, `Load(Options)`, per-entry-point `Compose(ValidateX...)`. |
-| Request context | `internal/userctx/` | User identity carried in `context.Context`. |
-
-`internal/port/reader/` and `internal/domain/writer/` are reserved placeholders
-(read-side ports / write-side domain contracts). Confirm their intended use
-with the maintainer before relying on them; default to `internal/port/`.
+| Application | `lib/<app>/application.ex` | Supervision tree: children, order, strategy. |
+| Context | `lib/<app>/<context>.ex` | Public API of one business area. Returns `{:ok, _}` or `{:error, reason}`. |
+| Internals | `lib/<app>/<context>/` | Pure functions, structs, schemas and queries, private to the context (`@moduledoc false`). |
+| Processes | `lib/<app>/<context>/` | GenServers, supervisors and tasks: thin shells over pure functions. |
+| Integrations | `lib/<app>/<service>/` | Clients of external systems; a behaviour when more than one implementation exists. |
+| Web (optional) | `lib/<app>_web/` | Router, controllers, LiveViews, components. Translates requests to context calls. |
+| CLI (optional) | `lib/<app>/cli.ex` | Argument parsing and output. |
+| Configuration | `config/`, `config/runtime.exs` | Build-time defaults; runtime values from the environment. |
+| Tests | `test/` | Mirrors `lib/`; shared helpers in `test/support/`. |
+| Umbrella (optional) | `apps/<app>/` | Each application has the layout above. |
 
 Dependency rules:
 
-- `domain` imports nothing from `adapter`, `infra`, `config` or `app`.
-  GORM struct tags/types on entities are accepted for persistence mapping.
-- `usecase` imports only `domain` and `port`, never `adapter/*` or `dto`.
-- `adapter/outbound/*` implements `port` interfaces.
-- Handlers never implement business rules.
-- Wiring happens only in `internal/app/`, called once per `cmd/*/main.go`.
-  No DI framework (Fx, Wire, ...) without an explicit decision.
+- Pure functions do no I/O and start no processes.
+- A context calls another one only through its public module.
+- The domain never depends on `*_web`. The web layer has no business rules.
+- Umbrella applications declare what they use (`in_umbrella: true`), without cycles.
+- Every long-lived process is supervised. A process needs a runtime reason.
 
 ## Commands
 
-Run inside the dev container from the repository root, except `make init`
-and the production image targets, which run on the host.
+Run inside the dev container from the repository root, except `make init`,
+`make build` and `make deploy`, which run on the host.
 
 | Task | Command |
 | --- | --- |
 | Configure the template (host) | `make init`; one step: `make init-project`, `init-git`, `init-ai`, `init-ruflo` |
-| Apply the configuration (container) | `make setup` (run on creation); one step: `make setup-git`, `setup-proxy`, `setup-go`, `setup-shell` |
-| Compile / vet | `go build ./...` · `go vet ./...` |
-| Tests (race detector) | `make test` (`go test -v -race ./...`) |
-| Lint | `make lint` (`golangci-lint run`) |
-| Run the API | `make run` (`go run ./cmd/api`; once wired it reads `-config configs/api.yml`, as in `.vscode/launch.json`, and serves on :3000) |
-| Swagger docs | `make swagger` (output: `internal/adapter/inbound/http/docs`) |
-| Production image / push | `make build` · `make deploy` (need Docker, i.e. run on the host) |
+| Apply the configuration (container) | `make setup` (run on creation); one step: `make setup-git`, `setup-private`, `setup-elixir`, `setup-shell` |
+| Create the project | `make new [TYPE=app\|lib\|umbrella\|phoenix] [NAME=...] [ARGS="..."]` |
+| Dependencies | `make deps` · `make deps-update` |
+| Compile (warnings as errors) | `make compile` |
+| Format / check | `make format` · `make format-check` |
+| Tests / coverage | `make test` (`ARGS="path:line"`) · `make coverage` |
+| Credo / Dialyzer | `make lint` · `make dialyzer` |
+| Dependency and security audit | `make security` |
+| All checks | `make check` |
+| Run / IEx | `make run` · `make iex` |
+| Release / remove build artifacts | `make release` · `make clean` |
+| Production image / push (host) | `make build` · `make deploy` |
 | Start an AI session | `make ai` |
 | Test agent orchestration offline | `make ai-test` (Node.js) |
 | Test agent runtime integration | `make ai-test-cli` (Node.js, Git, Claude Code, simulated provider) |
 | Repair AI tooling | `make ai-setup` |
 
+## Agent team
+
+Optional named sessions (`make ai-<name>`). Roles are independent of the
+project type, except Vega, whose scope follows the project.
+
+| Agent | Role | Scope |
+| --- | --- | --- |
+| Polaris | Tech Lead | Plans, assigns ownership, integrates, validates. |
+| Sirius | Backend Engineer | Contexts, OTP processes, persistence, integrations, JSON APIs, configuration. |
+| Vega | Frontend Engineer | LiveViews, components, layouts, HEEx templates, hooks, CSS, interface text, accessibility and their tests. |
+| Rigel | QA Engineer | Acceptance criteria, regressions, failure and restart behavior. |
+| Nash | Code Reviewer | Read-only review of the integrated diff. |
+
+**Frontend scope.** Vega edits `lib/<app>_web/` (interface modules and
+templates), `assets/` and `test/<app>_web/`. Vega does not own contexts,
+schemas, migrations, processes or JSON controllers. Router, endpoint, `mix.exs`
+and `config/` belong to the coordinator or the one writer named in the plan.
+Context functions and routes are agreed before both writers start.
+
+**Without a web interface** Vega works as a second backend writer for adapters,
+persistence and integrations, or stays closed. The session detects an
+interface by the `lib/<app>_web/components` directory that Phoenix generates;
+`AI_VEGA_SCOPE=frontend` or `backend` overrides it.
+
 ## Conventions
 
 **Implementation**
-- Idiomatic Go, explicit composition, minimal abstraction; `snake_case.go` files.
-- `context.Context` is the first parameter of every I/O operation.
-- Before writing a logger, config loader, response envelope, paginator, OIDC
-  verifier, DB factory, retry or HTTP client, use the gobox package
-  (`.claude/docs/gobox.md`). Before adding a dependency, check gobox and `go.mod`.
-- Errors: sentinels + `fmt.Errorf("...: %w", err)`; handlers map domain errors
-  to HTTP status explicitly with `errors.Is`/`errors.As`.
-- Log through `port.Logger` (adapter: `internal/infra/log`).
+- Idiomatic functional Elixir: pattern matching, immutable data, small
+  functions, explicit `{:ok, _}` and `{:error, _}` results.
+- Before writing cross-cutting code or adding a dependency, check the standard
+  library, OTP and `mix.exs` (`.claude/docs/libraries.md`).
+- Handle expected failures as values. Let unexpected ones crash under a
+  supervisor with a deliberate strategy.
+- Log through `Logger` with metadata.
 
 **Configuration**
-- Every new setting: field with `mapstructure` tag in `internal/config`,
-  validation in a `ValidateX` composed by the entry point that needs it, and an
-  entry in `configs/*.example.yml`. Fail fast at startup.
-- Real config files (`configs/*.yml`) and `.devcontainer/.env.local` are
-  gitignored and hold secrets; only `*.example.*` files are versioned.
+- Deployment settings are read and validated in `config/runtime.exs`; fail
+  fast at boot. New settings are documented in the same change.
+- Real values live in the deployment environment or in gitignored files
+  (`.devcontainer/.env.local`, `config/*.secret.exs`).
 
 **Security (non-negotiable)**
-- Authentication via `gobox/oidcauth`; CORS/CSRF/authorization via
-  `gobox/httpserver/middlewares`. Never reimplement them.
+- Never reimplement authentication, password hashing or CSRF protection.
+- Never create atoms, evaluate code or decode terms from untrusted input.
 - Never expose secrets in code, logs, docs, examples or responses. If you find
   a real credential anywhere, report its location without reproducing it.
 - Redact personal data before logging, at any level.
 
 **Documentation**
 - Code, comments, commit messages and versioned docs in English.
-- Update `README.md`, `MANUAL.md`, Swagger annotations and these agent
+- Update `README.md`, `MANUAL.md`, `@doc` and these agent
   instructions in the same change that alters what they describe.
 
 ## Rules and references
@@ -125,10 +139,11 @@ Rules are short and mandatory; references hold patterns and rationale.
 
 | Area | Rule | Reference |
 | --- | --- | --- |
-| Go code, errors, logging, config | `.claude/rules/go.md` | `.claude/docs/gobox.md` |
-| HTTP API, handlers, DTOs | `.claude/rules/api.md` | `.claude/docs/api-patterns.md` |
-| Persistence, entities, migrations | `.claude/rules/database.md` | `.claude/docs/database-patterns.md` |
-| Auth, CORS/CSRF, secrets, webhooks | `.claude/rules/security.md` | — |
+| Elixir code, errors, logging, config, dependencies | `.claude/rules/elixir.md` | `.claude/docs/libraries.md` |
+| Processes, supervision, distribution | `.claude/rules/otp.md` | `.claude/docs/otp-patterns.md` |
+| HTTP API, LiveView, components, assets | `.claude/rules/web.md` | `.claude/docs/web-patterns.md`, `.claude/docs/phoenix.md` (when generated) |
+| Schemas, queries, migrations | `.claude/rules/database.md` | `.claude/docs/database-patterns.md` |
+| Auth, untrusted input, secrets, distribution | `.claude/rules/security.md` | — |
 | Tests | `.claude/rules/testing.md` | — |
 | Dockerfile, scripts, Makefile, dev container | `.claude/rules/infrastructure.md` | — |
 
@@ -140,13 +155,14 @@ Procedures: `.claude/skills/implement-feature/` (feature workflow),
 ## Working agreement
 
 **Sources of truth, in order:** (1) explicit requirements of the task;
-(2) public contracts already implemented (routes, response format, DB schema);
+(2) public contracts already implemented (module APIs, routes, message formats, DB schema);
 (3) this file and `.claude/rules/`; (4) `.claude/docs/`; (5) conventions in
 the existing code; (6) general engineering practice. If two sources at the
 same level conflict, stop and ask.
 
 **Before coding:** read `README.md`, look for an equivalent implementation in
-the repository and in gobox, and identify which layer the change belongs to.
+the repository and in the standard library, and identify which module and
+process the change belongs to.
 Make the smallest coherent change; report unrelated improvements instead of
 making them.
 
@@ -158,8 +174,8 @@ order. The coordinator remains responsible for combined validation. Run
 tests from provider calls.
 
 **Definition of done:**
-1. `go build ./...`, `go vet ./...`, `make lint` and `make test` pass. If a
-   step cannot run, say so explicitly; never claim it passed.
+1. `make check` passes (format, compile, Credo, tests, Dialyzer, security). If
+   a step cannot run, say so explicitly; never claim it passed.
 2. New or changed behavior has tests (see `.claude/rules/testing.md`).
 3. Public contracts are preserved, or the break was explicitly approved.
 4. Documentation is updated.
@@ -170,16 +186,16 @@ tests from provider calls.
 - Changing the authentication/authorization mechanism.
 - Migrations that drop/rename columns or tables, or `ALTER` tables with real data.
 - Deleting relevant files or modules.
-- Changing framework, database or structural technology (GORM, Gin, ...).
-- High-impact dependencies (ORM, DI framework, message broker).
-- Changes to gobox that affect other consumers without coordinating a version.
+- Changing framework, database or structural technology (Phoenix, Ecto, ...).
+- High-impact dependencies (web framework, database, message broker).
+- Splitting or merging umbrella applications, or introducing node distribution.
 - Changes to the production build/deploy pipeline.
 - Removing tests or reducing coverage.
 - Broad changes outside the requested scope.
 
 **Never:**
 - Invent requirements or architectural decisions.
-- Copy or reimplement something gobox already provides.
-- Skip hooks (`--no-verify`) or disable lint/tests to make a task pass.
-- Delete the persistent caches `/go/bin`, `/go/pkg` (Go tools/modules) or
+- Reimplement something the standard library, OTP or a present dependency provides.
+- Skip hooks (`--no-verify`) or disable static analysis or tests to make a task pass.
+- Delete the persistent caches `~/.mix`, `~/.hex` (archives, PLTs, packages) or
   `~/.claude` (Claude Code credentials, settings and plugins).

@@ -11,7 +11,7 @@ HTML comments like this one are stripped before loading, so the commented
 examples below cost no context until you uncomment them. Keep the file short.
 
 Never write passwords, tokens or other credentials here. Point to where they
-live instead (e.g. "the OIDC client secret is in configs/api.yml").
+live instead (e.g. "the API key is in .devcontainer/.env.local").
 -->
 
 # Personal preferences
@@ -20,22 +20,21 @@ live instead (e.g. "the OIDC client secret is in configs/api.yml").
 - Reply in Brazilian Portuguese; keep code, comments, commits and docs in English.
 - Show the plan and wait for my confirmation before editing more than 3 files.
 - Never commit or push; I review and commit myself.
-- Prefer table-driven tests with stdlib `testing`.
+- Show the supervision tree before changing it.
 -->
 
 # Local environment
 
 <!-- Examples:
-- API: http://localhost:3000 · health server: http://localhost:8081/healthz
-- Local config: configs/api.yml (copied from configs/api.example.yml).
-- Dev database: SQLite file myapp.db at the repository root.
+- Application: http://localhost:4000 · LiveDashboard: http://localhost:4000/dev/dashboard
+- Dev database: PostgreSQL on host `db`; credentials in .devcontainer/.env.local.
 - Test identity provider: https://auth.dev.example.com/realms/example
-- Private modules are served by the Go proxy configured in .devcontainer/.env.local.
+- Force Vega's role: AI_VEGA_SCOPE=backend in .devcontainer/.env.local.
 -->
 
 # Current focus
 
 <!-- Examples:
-- Working on <ticket> in branch feat/<name>; main packages: internal/usecase/<context>/.
+- Working on <ticket> in branch feat/<name>; main contexts: lib/<app>/<context>/.
 - Known flaky test: <TestName>; ignore it unless the task is about it.
 -->
