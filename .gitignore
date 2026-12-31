@@ -1,31 +1,29 @@
-# --- Go ---
-*.exe
-*.exe~
-*.dll
-*.so
-*.dylib
-*.test
-*.out
-*.coverprofile
-*.pprof
-__debug_bin*
-go.work
-go.work.sum
-vendor/
+# --- Elixir ---
+_build/
+deps/
+cover/
+/doc/
+.fetch
+.elixir_ls/
+erl_crash.dump
+*.ez
+*.plt
+*.plt.hash
+*.beam
 
-# --- Build output ---
-bin/
-build/
-out/
+# --- Phoenix (only when the project uses it) ---
+**/priv/static/assets/
+**/priv/static/cache_manifest.json
+**/assets/node_modules/
+npm-debug.log
 
 # --- Environment ---
 .env
 .env.*
 !.env.example
 
-# --- Config (real values; keep only *.example.yml versioned) ---
-configs/*.yml
-!configs/*.example.yml
+# --- Config (local overrides that may hold secrets) ---
+config/*.secret.exs
 
 # --- AI agents (personal files; versioned templates use *.example.*) ---
 CLAUDE.local.md
@@ -40,11 +38,6 @@ logs/
 *.temp
 tmp/
 temp/
-
-# --- Profiling ---
-cpu.prof
-mem.prof
-*.trace
 
 # --- Docker ---
 .docker/
