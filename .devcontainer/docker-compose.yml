@@ -10,17 +10,18 @@ services:
       context: .
       target: development
       args:
-        GO_VERSION: "1.26"
+        ELIXIR_OTP: "1.20-otp-29"
         TZ: "America/Belem"
     networks:
       - devnet
+    # Published on the host loopback interface only
     ports:
-      - "3000:3000"
+      - "127.0.0.1:4000:4000"
     volumes:
       - ./../:/workspaces/app:rw
-      # Go caches
-      - go_bin:/go/bin:rw
-      - go_pkg:/go/pkg:rw
+      # Mix archives, Dialyzer PLTs, ElixirLS build and Hex package cache
+      - mix_home:/home/vscode/.mix:rw
+      - hex_home:/home/vscode/.hex:rw
       - ruflo_data:/home/vscode/.ruflo-project:rw
       # Claude Code state
       - claude_code:/home/vscode/.claude:rw
@@ -32,6 +33,6 @@ networks:
 
 volumes:
   ruflo_data: null
-  go_pkg:
-  go_bin:
+  mix_home:
+  hex_home:
   claude_code:

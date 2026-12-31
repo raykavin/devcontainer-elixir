@@ -3,10 +3,10 @@
 # Enable auto-cd
 set -g fish_auto_cd 1
 
-# Golang path
-set -x GOPATH /go
-set -x GOROOT /usr/local/go
-set -x PATH $PATH /go/bin
+# Escripts installed with `mix escript.install`
+if set -q MIX_HOME
+    set -x PATH $PATH $MIX_HOME/escripts
+end
 
 # Prompt (only when tide is installed: fisher install IlanCosman/tide@v6)
 if status --is-interactive; and functions -q tide
@@ -25,10 +25,11 @@ alias gc="git commit -m"
 alias gp="git push"
 alias gl="git log --oneline --graph --decorate"
 
-# Go
-alias gor="go run ."
-alias got="go test ./..."
-alias gob="go build"
+# Elixir
+alias mc="mix compile"
+alias mt="mix test"
+alias mf="mix format"
+alias im="iex -S mix"
 
 # Z (for fast navigation, only when z is installed: fisher install jethrokuan/z)
 if functions -q z
