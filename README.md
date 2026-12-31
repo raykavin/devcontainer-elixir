@@ -2,7 +2,7 @@
 
 [![Elixir Devcontainer](https://img.shields.io/badge/Elixir%20Devcontainer-4B275F?style=flat&logo=elixir)](https://elixir-lang.org)
 
-Single-container Elixir template optimized for AI coding agents, with an interactive setup and persistent caches. It is the Elixir counterpart of [devcontainer-go](https://github.com/raykavin/devcontainer-go).
+Single-container Elixir template optimized for AI coding agents, with an interactive setup and persistent caches.
 
 > **Usage manual:** [MANUAL.md](MANUAL.md) walks through creating a project, daily development, working with Claude Code, building the production image and troubleshooting. Use this README for setup, profiles and daily checks.
 
