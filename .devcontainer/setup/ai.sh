@@ -224,7 +224,7 @@ if [ "$WANT_CLAUDE" = true ] || [ "$WANT_ECC" = true ] || [ -n "$ADDONS" ]; then
   install_claude_cli || { cli_ok=false; failed="$failed claude-cli"; }
 fi
 
-# The Go image ships no Node.js. The orchestration checks need it as soon as
+# The base image ships no Node.js. The orchestration checks need it as soon as
 # Claude Code is selected, even without ECC or add-ons.
 node_ready=true
 if [ "$WANT_CLAUDE" = true ] || [ "$WANT_ECC" = true ] || [ -n "$ADDONS" ]; then

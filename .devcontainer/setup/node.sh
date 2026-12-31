@@ -1,5 +1,5 @@
 #!/bin/sh
-# Node.js for the AI tooling and Ruflo (runs inside the container). The Go
+# Node.js for the AI tooling and Ruflo (runs inside the container). The base
 # image ships no Node.js; ECC/ponytail hooks, the `skills` installer,
 # agent-browser, Ruflo and the orchestration checks (`make ai-test`,
 # `make ai-test-cli`) need it.
