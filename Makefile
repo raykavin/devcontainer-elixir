@@ -66,6 +66,8 @@ help:
 	@echo "  ai-vega            Frontend with a web UI; adapters and integrations without (new worktree)"
 	@echo "  ai-nash            Review the integrated diff (optional fifth terminal)"
 	@echo "  ai-rigel           Test acceptance criteria and regressions"
+	@echo "  architecture       Check project dependency boundaries"
+	@echo "  ai-eval            Evaluate offline (AI_EVAL_LIVE=1 opts into a billed review)"
 	@echo "  ai-test            Run offline orchestration tests (Node.js)"
 	@echo "  ai-test-cli        Exercise Claude Code with a simulated local provider"
 	@echo "  ruflo-status       Check the profile and native storage"
@@ -208,7 +210,7 @@ security:
 
 # Recursive calls keep the order, even with make -j
 check:
-	@for step in format-check compile lint test dialyzer security; do \
+	@for step in format-check compile architecture lint test dialyzer security; do \
 		echo "> make $$step"; $(MAKE) --no-print-directory $$step ARGS= || exit 1; \
 	done
 
@@ -233,6 +235,13 @@ ai:
 .PHONY: ai-polaris ai-sirius ai-vega ai-rigel ai-nash
 ai-polaris ai-sirius ai-vega ai-rigel ai-nash:
 	@sh scripts/sh/ai-session.sh $(@:ai-%=%)
+
+.PHONY: architecture ai-eval
+architecture: require-project
+	@sh scripts/sh/architecture.sh
+
+ai-eval:
+	@node .claude/eval.cjs $(if $(and $(findstring command line,$(origin AI_EVAL_LIVE)),$(filter 1,$(AI_EVAL_LIVE))),--live)
 
 .PHONY: ai-test
 ai-test:

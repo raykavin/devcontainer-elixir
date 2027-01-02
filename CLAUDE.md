@@ -1,53 +1,12 @@
 # CLAUDE.md
 
-Claude Code entry point. The project context, architecture, commands and
-rules shared with other agents live in `AGENTS.md`, imported below. Add only
-Claude Code-specific guidance to this file.
-
 @AGENTS.md
 
-## How context is loaded
-
-- **Every session:** this file, `AGENTS.md` (import above) and, if present,
-  your personal `CLAUDE.local.md`.
-- **On demand:** `.claude/rules/*.md` declare `paths:` and load when you read
-  or edit a matching file. When you are about to *create* files in an area,
-  read its rule first (table in `AGENTS.md`).
-- **Never automatically:** `.claude/docs/*.md` references. Open one when a
-  rule or skill points to it.
-
-## Skills (`.claude/skills/`)
-
-| Skill | When |
-| --- | --- |
-| `/implement-feature` | Adding or changing domain logic, a process, an endpoint, a LiveView, a schema or an integration. |
-| `/orchestrate [pattern] <task>` | Coordinate independent work, ordered handoffs or competing hypotheses. |
-| `/validate` | Before reporting any code change as done. |
-| `/handoff [ler\\|focus]` | Save verified session state or read it in a fresh session. User-invoked only. |
-| `/bootstrap-project` | Turning a fresh clone of the template into a real project. User-invoked only. |
-| `/deploy` | Building/pushing the production image. User-invoked only. |
-
-Use the user-invoked `/handoff` skill before clearing a long session or
-when repeated failures indicate context degradation. The skill writes the
-root `handoff.md` from verified files and Git evidence, including failed
-attempts. After the user runs `/clear`, `/handoff ler` verifies the current
-state and asks before continuing. Do not clear automatically or resume
-unrelated work from an old handoff.
-
-## Commands (`.claude/commands/`)
-
-Shortcuts that only the user triggers (`disable-model-invocation:
-true`), so they add nothing to the context until they are typed. Multi-step
-procedures that Claude should also pick up on its own belong in skills.
-
-| Command | What it does |
-| --- | --- |
-| `/fix-issue <bug>` | Reproduce with a failing test, fix the root cause, validate. |
-| `/review-changes [range\|paths]` | `code-reviewer` (+ `security-auditor` for sensitive paths) on pending changes; one consolidated, read-only report. |
-| `/add-tests <target>` | ExUnit tests for a module, file or function per `.claude/rules/testing.md`. |
-| `/add-mock <Behaviour>` | Hand-written test double of a behaviour, passed explicitly. |
-| `/add-config <key> <type> <purpose>` | New setting: `config/runtime.exs`, validation, wiring, tests, docs. |
-| `/audit-deps [package]` | Advisories, retired and outdated packages, unused entries; report only. |
+Use the matching path rules and open detailed references only as needed.
+See `MANUAL.md` for the command catalog. Use `/implement-feature` for feature
+work, `/validate` for integrated checks and `/diagnose` for local symptoms.
+Save unfinished work with `/handoff` on request. Only the user clears the
+session. Verify saved state with `/handoff ler` before resuming.
 
 ## Subagents (`.claude/agents/`)
 
@@ -100,25 +59,12 @@ Use Ponytail or ECC specialists only for concrete gaps in native review,
 not as a mandatory second review. If delegation is unavailable, inspect
 directly and disclose that limitation. Never claim a review ran if it did not.
 
-## Guardrails (`.claude/settings.json`)
+## Guardrails
 
-- Pre-approved: compile, tests, format check, Credo, Dialyzer, Sobelow,
-  dependency queries, the matching `make` targets and read-only Git. Asks
-  first: `git push`, `git reset --hard`, `git clean`, `make build|deploy`,
-  `mix ecto.drop|reset|rollback`, `mix hex.publish`, installing archives or
-  escripts, and options of pre-approved commands that write files
-  (`mix credo gen.*`, `mix sobelow --mark-skip-all|--save-config|--out`,
-  `mix test --export-coverage`, `mix hex.audit --output`,
-  `git diff|log|show --output`). Denied: reading
-  `.devcontainer/.env.local`, `config/*.secret.exs` and `.env*` files.
-- `PreToolUse` hook `.claude/hooks/validate-bash.sh` blocks `--no-verify`,
-  deleting the Mix, Hex or Claude caches or `.git`, and printing local secret files.
-  When a command is blocked, do not look for a workaround; explain why the
-  command was needed and let the user decide.
-- `PreToolUse` hook `.claude/hooks/limit-delegation.sh` lets a
-  `domain-lead` make at most two foreground calls per session and lead ID
-  to `Explore` or `evidence-analyst`. Never retry a refused delegation.
-  Calls from the main session are unaffected.
+Respect `.claude/settings.json` and all hooks. Never work around a refusal.
+Report it to the developer. Pre-execution hooks guard caches, local
+secrets, Git history and delegation limits. The post-edit hook checks the
+edited file when tools are available. Always validate the integrated change.
 
 ## MCP servers
 

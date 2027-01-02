@@ -1,33 +1,21 @@
 # AGENTS.md
 
-Shared instructions for every AI coding agent working in this repository
-(Claude Code, Codex, Cursor, Copilot, ...). Claude Code imports this file from
-`CLAUDE.md`; other agents read it directly. Keep tool-specific guidance out of
-this file.
+**Template status.** The Elixir starter is a Hello World app. Respect the selected Mix layout.
+Confirm the product goal in the relevant README section. For a fresh template,
+read `.claude/skills/bootstrap-project/SKILL.md` before wiring the application.
 
-## Purpose
+## Working from a specification
 
-Template for Elixir projects: services and APIs, Phoenix and LiveView
-applications, distributed systems, event processors, workers, AI agent
-platforms, CLIs, libraries and umbrella projects. It provides a single dev
-container, project commands, a production image and agent instructions, and
-does not choose a framework, database or architecture. A real project is
-created by cloning the template, running `make init` on the host and `make new`
-in the container; confirm its business purpose in `README.md` before acting.
-
-**Template status.** The repository ships only a Hello World starter
-(`mix.exs`, `lib/`, `test/`). `make new` replaces it while its files are
-unchanged. When you edit the starter in the template itself, update
-`scripts/sh/starter.sha256`. To turn the template into a real project, follow
-`.claude/skills/bootstrap-project/SKILL.md`.
-
-## Stack
-
-Elixir 1.20 on Erlang/OTP 29 by default (other pairs through `make
-init-project`) · Mix, Hex, rebar3 · ExUnit · Credo · Dialyzer (Dialyxir) ·
-Sobelow for Phoenix projects · ElixirLS · `mix release` in a Debian slim image ·
-VS Code dev container (Debian, fish shell). Everything else is a project
-decision.
+- Identify expected behavior, constraints and acceptance checks before editing.
+  Reuse the request for small changes. Keep contract decisions and testable
+  outcomes together for larger work.
+- Load only the matching rules and references. Reuse existing patterns and
+  preserve unrelated edits. Record evidence per criterion, including skipped
+  checks and remaining risks.
+- Use `make architecture` for dependency rules. See `MANUAL.md` under
+  Harness checks for diagnostics and optional evaluations. Run `make ai-test`
+  after changing agent instructions. Never opt into a live evaluation
+  without explicit permission.
 
 ## Structure and boundaries
 
@@ -57,28 +45,9 @@ Dependency rules:
 
 ## Commands
 
-Run inside the dev container from the repository root, except `make init`,
-`make build` and `make deploy`, which run on the host.
-
-| Task | Command |
-| --- | --- |
-| Configure the template (host) | `make init`; one step: `make init-project`, `init-git`, `init-ai`, `init-ruflo` |
-| Apply the configuration (container) | `make setup` (run on creation); one step: `make setup-git`, `setup-private`, `setup-elixir`, `setup-shell` |
-| Create the project | `make new [TYPE=app\|lib\|umbrella\|phoenix] [NAME=...] [ARGS="..."]` |
-| Dependencies | `make deps` · `make deps-update` |
-| Compile (warnings as errors) | `make compile` |
-| Format / check | `make format` · `make format-check` |
-| Tests / coverage | `make test` (`ARGS="path:line"`) · `make coverage` |
-| Credo / Dialyzer | `make lint` · `make dialyzer` |
-| Dependency and security audit | `make security` |
-| All checks | `make check` |
-| Run / IEx | `make run` · `make iex` |
-| Release / remove build artifacts | `make release` · `make clean` |
-| Production image / push (host) | `make build` · `make deploy` |
-| Start an AI session | `make ai` |
-| Test agent orchestration offline | `make ai-test` (Node.js) |
-| Test agent runtime integration | `make ai-test-cli` (Node.js, Git, Claude Code, simulated provider) |
-| Repair AI tooling | `make ai-setup` |
+Use `make help` at the repository root. Run `make init` and image commands
+on the host. Use the dev container for checks. Read
+`.claude/skills/validate/SKILL.md` for exact steps and working directories.
 
 ## Agent team
 
@@ -161,12 +130,6 @@ Procedures: `.claude/skills/implement-feature/` (feature workflow),
 the existing code; (6) general engineering practice. If two sources at the
 same level conflict, stop and ask.
 
-**Before coding:** read `README.md`, look for an equivalent implementation in
-the repository and in the standard library, and identify which module and
-process the change belongs to.
-Make the smallest coherent change; report unrelated improvements instead of
-making them.
-
 **Delegation:** Keep routine changes direct. For parallel work assign exact
 disjoint paths, check the baseline of each isolated checkout and inspect
 all changes before integrating. Hand off accepted results in dependency
@@ -175,7 +138,9 @@ order. The coordinator remains responsible for combined validation. Run
 tests from provider calls.
 
 **Definition of done:**
-1. `make check` passes (format, compile, Credo, tests, Dialyzer, security). If
+Run the applicable boundary checks in `.claude/skills/validate/SKILL.md`.
+
+1. `make check` passes (format, compile, architecture, Credo, tests, Dialyzer, security). If
    a step cannot run, say so explicitly; never claim it passed.
 2. New or changed behavior has tests (see `.claude/rules/testing.md`).
 3. Public contracts are preserved, or the break was explicitly approved.

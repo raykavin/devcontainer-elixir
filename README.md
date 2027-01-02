@@ -6,6 +6,43 @@ Single-container Elixir template optimized for AI coding agents, with an interac
 
 > **Usage manual:** [MANUAL.md](MANUAL.md) walks through creating a project, daily development, working with Claude Code, building the production image and troubleshooting. Use this README for setup, profiles and daily checks.
 
+## Harness Engineering
+
+> Define acceptance criteria, supply relevant context and check the integrated
+> result. Give agents clear boundaries and turn recurring failures into tests.
+
+| Principle | How we apply it |
+| --- | --- |
+| **AI-Driven Development** | Agents assist with implementation, tests and review under developer direction. |
+| **Spec-Driven Development** | Specify behavior, contracts and acceptance criteria before editing. |
+| **Context Engineering** | Load relevant rules on demand and verify saved progress when resuming work. |
+| **Harness Engineering** | Control execution, validate outcomes and continuously improve agent reliability. |
+
+```mermaid
+flowchart TD
+    S[Specification] --> C[Select relevant context]
+    C --> P[Plan and assign ownership]
+    P --> I[Implement]
+    I --> V[Check boundaries and test]
+    V --> R{Review and acceptance}
+    R -->|Fix in scope| I
+    R -->|Blocked| D[Report evidence and stop]
+    R -->|Passed| H[Deliver verified changes]
+    H -.->|If work remains| F[Save a handoff]
+    F -.-> C
+```
+
+**References** · Anthropic
+[agent harnesses](https://www.anthropic.com/research/effective-harnesses-for-long-running-agents),
+[harness design](https://www.anthropic.com/research/harness-design-long-running-apps),
+[context engineering](https://www.anthropic.com/research/effective-context-engineering-for-ai-agents)
+and [agent evaluations](https://www.anthropic.com/research/demystifying-evals-for-ai-agents)
+· OpenAI [Harness engineering](https://openai.com/index/harness-engineering/)
+· GitHub [Spec Kit](https://github.com/github/spec-kit) (methodology only).
+
+Run `make architecture` for project boundaries and `make ai-test` for offline
+harness checks. See [validation, diagnosis and opt-in evaluations](MANUAL.md#harness-checks).
+
 ## Purpose
 
 Provide one consistent environment where an AI agent (or you) can build, run, test and analyze an Elixir project from the same shell. No container hopping, no per-machine setup.
@@ -47,7 +84,7 @@ flowchart TD
 
 ```
 .devcontainer/          Development container: compose, Dockerfile, init/ (host steps), setup/ (container steps), .env.example
-.claude/                Claude Code configuration: rules, skills, commands, subagents, hooks, settings, references
+.claude/                Claude Code configuration: rules, skills, subagents, hooks, settings, references
 .vscode/                Debug configurations and tasks (tests, checks, AI sessions)
 mix.exs, lib/, test/    Hello World starter, replaced by make new
 scripts/sh/             Project creation, release, security, image build and push, health check, Claude launch scripts
@@ -309,10 +346,12 @@ The production image uses Debian instead of the Alpine base of the Go template: 
 | | `make lint` | Credo |
 | | `make dialyzer` | Dialyzer; the first run builds the PLTs and takes minutes |
 | | `make security` | `mix hex.audit`, and Sobelow for each Phoenix application |
-| | `make check` | Formatting, compilation, Credo, tests, Dialyzer and security, in that order |
+| | `make architecture` | Check dependency boundaries |
+| | `make check` | Formatting, compilation, architecture, Credo, tests, Dialyzer and security, in that order |
 | Production | `make release` | Release in `_build/prod/rel/`, with Phoenix assets when present |
 | | `make build`, `make deploy` | Host: build and push the production image |
 | AI | `make ai`, `make ai-<name>` | Claude Code, or one [named session](#optional-named-sessions) |
+| | `make ai-eval` | Summarize offline suites locally |
 | | `make ai-test`, `make ai-test-cli` | Offline orchestration checks; Claude Code with synthetic responses on loopback |
 | | `make ai-setup` | Install or repair the optional AI tooling |
 | | `make ruflo-setup`, `make ruflo-status` | Install or verify the selected profile; check CLI and SQLite |
@@ -488,7 +527,7 @@ For an upgrade, stop clients, back up the state, review release notes, change `v
 | --- | --- | --- |
 | Initialize or ship | `/bootstrap-project`, `/deploy` | One-time project creation or an explicitly approved release |
 | Coordinate independent work | `/orchestrate workers`, `/orchestrate pipeline` | Verified handoffs, reviewed worktrees and integrated checks |
-| Implement or diagnose | `/implement-feature`, `/fix-issue` | Scoped change with acceptance checks or a reproduced bug and regression check |
+| Implement or diagnose | `/implement-feature`, `/diagnose`, `/fix-issue` | Scoped change with acceptance checks or a reproduced bug and regression check |
 | Strengthen coverage | `/add-tests`, `/add-mock` | Focused ExUnit tests and a controllable behaviour implementation |
 | Configure or inspect dependencies | `/add-config`, `/audit-deps` | Validated settings and examples, or a dependency report |
 | Check and resume | `/validate`, `/review-changes`, `/handoff` | Command evidence, reviewer findings or a verified checkpoint |
@@ -497,15 +536,16 @@ For an upgrade, stop clients, back up the state, review release notes, change `v
 
 | Location | Type | Loaded |
 | --- | --- | --- |
-| `AGENTS.md` | Shared instructions for every agent: purpose, stack, boundaries, commands, agent team, conventions, approval gates, definition of done | Every session (Claude Code imports it from `CLAUDE.md`; other agents read it natively) |
+| `AGENTS.md` | Scope, architecture, rule index, approval gates and validation | Every session (Claude Code imports it from `CLAUDE.md`; other agents read it natively) |
 | `CLAUDE.md` | Claude Code-specific notes: context loading, skills, subagents, guardrails, MCP | Every Claude Code session |
 | `CLAUDE.local.md` | Your personal notes and preferences (gitignored) | Every session, if present |
 | `.claude/rules/*.md` | Short mandatory rules per area (elixir, otp, web, database, security, testing, infrastructure), scoped with `paths:` | Only when Claude reads or edits matching files |
 | `.claude/docs/*.md` | References: building blocks, OTP, web and persistence patterns, orchestration | Only when a rule or skill points to them |
-| `.claude/skills/*/SKILL.md` | Procedures: `/orchestrate`, `/implement-feature`, `/validate`, `/handoff`, `/bootstrap-project`, `/deploy` | Description always (except the user-only `/bootstrap-project`, `/handoff` and `/deploy`); body when invoked |
-| `.claude/commands/*.md` | User shortcuts: `/fix-issue`, `/review-changes`, `/add-tests`, `/add-mock`, `/add-config`, `/audit-deps` (list in `CLAUDE.md`) | Only when you type them |
+| `.claude/skills/*/SKILL.md` | Procedures: `/orchestrate`, `/implement-feature`, `/validate`, `/diagnose`, `/handoff`, `/bootstrap-project`, `/deploy` | Description always (except the user-only `/bootstrap-project`, `/diagnose`, `/handoff` and `/deploy`); body when invoked |
+| `.claude/commands/*.md` | User shortcuts: `/fix-issue`, `/review-changes`, `/add-tests`, `/add-mock`, `/add-config`, `/audit-deps` | Only when you type them |
 | `.claude/workflows/orchestrated-run.js` | Bounded worker, review, comparison and investigation dispatch | On explicit request in a compatible CLI |
 | `.claude/agents/*.md` | `elixir-implementer` and `frontend-implementer` for isolated edits, `evidence-analyst`, `peer-analyst`, `domain-lead` for investigations, `Explore` for file searches, `code-reviewer` and `security-auditor` for read-only reviews | When delegated to |
+| `.claude/hooks/check-edited-file.cjs` | `PostToolUse` checks the edited file with the local toolchain | After Edit, Write or MultiEdit |
 | `.claude/hooks/validate-bash.sh` | `PreToolUse` guard for Bash commands | On every Bash tool call |
 | `.claude/hooks/limit-delegation.sh` | Node.js guard allowing each `domain-lead` up to two foreground calls per session to `Explore` or `evidence-analyst` | On every Agent tool call |
 | `.claude/settings.json` | Worktree base, shared permissions, hook registration, MCP approval | Every session |
