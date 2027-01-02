@@ -12,14 +12,15 @@ first failure.
 
 1. `make format-check`
 2. `make compile`
-3. `make lint`
-4. `make test`
-5. `make dialyzer` (the first run builds the PLTs and takes minutes)
-6. `make security`
-7. If `config/`, `rel/`, `mix.exs` or the supervision tree changed:
+3. `make architecture`
+4. `make lint`
+5. `make test`
+6. `make dialyzer` (the first run builds the PLTs and takes minutes)
+7. `make security`
+8. If `config/`, `rel/`, `mix.exs` or the supervision tree changed:
    `make release`, then start and stop the release once.
 
-For orchestration changes also run `make ai-test` and, with Claude Code
+For harness, documentation or orchestration changes also run `make ai-test` and, with Claude Code
 installed, `make ai-test-cli` in the repository root.
 Report those offline checks separately from authenticated model runs.
 
@@ -43,6 +44,7 @@ Report those offline checks separately from authenticated model runs.
 Validation
 - format-check    ok | failed (<summary>) | not run (<reason>)
 - compile         ...
+- architecture    ...
 - lint            ...
 - test            ... (<n> tests, failures: <names>)
 - dialyzer        ...

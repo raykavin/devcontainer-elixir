@@ -55,3 +55,4 @@ docker-data/
 .DS_Store?
 Thumbs.db
 desktop.ini
+/.ai-evals.jsonl

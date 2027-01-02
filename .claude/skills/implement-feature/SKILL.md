@@ -8,6 +8,10 @@ argument-hint: "[feature or change description]"
 
 Feature: $ARGUMENTS
 
+State acceptance criteria and how each will be checked. Include one failure
+case where relevant. Reuse the existing specification. At delivery, map
+each criterion to evidence or an explicitly missing check.
+
 Work through the steps in order. Architecture and layer rules are in
 `AGENTS.md`; read the rule file of each area before editing it.
 

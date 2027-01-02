@@ -200,6 +200,7 @@ root.
 
 | Task | Command |
 | --- | --- |
+| Dependency boundaries | `make architecture` |
 | Compile, warnings as errors | `make compile` |
 | Format | `make format`; check only: `make format-check` |
 | Run tests | `make test`; one test: `make test ARGS="test/my_app_test.exs:12"` |
@@ -475,13 +476,13 @@ Type `/` in Claude Code to list them.
 | Hand-written double of a behaviour | `/add-mock MyApp.Mailer` |
 | New configuration setting | `/add-config IMPORT_CONCURRENCY integer parallel imports, default 10, optional` |
 | Dependency audit | `/audit-deps` |
+| Inspect a local failure | `/diagnose <symptom>` |
 | Run the definition-of-done checks | `/validate` |
 | Bootstrap the template | `/bootstrap-project` |
 | Build and push the image (on the host) | `/deploy` |
 
 Claude can also start `/orchestrate`, `/implement-feature` and `/validate` on its own when a
-request matches them. The others run only when you type them. Details and
-the reasoning behind the split are in `CLAUDE.md`. With ECC installed, its
+request matches them. The others run only when you type them. Find the procedures in `.claude/skills/` and `.claude/commands/`. With ECC installed, its
 commands show up in the same menu as `/ecc:<name>` (section 9).
 
 ### Optional add-ons
@@ -500,6 +501,36 @@ method: README, [Add-ons](README.md#add-ons)). See what you have with
 
 The repository's `AGENTS.md`, `CLAUDE.md` and rules still win when an add-on
 suggests something different.
+
+### Harness checks
+
+Start with expected behavior and a check that fails before the fix.
+Reuse the request for small tasks and the issue or specification for larger
+changes. Keep decisions with the project and temporary progress in a
+[local handoff](.claude/docs/Handoff.md).
+
+- `make architecture` — Check Mix xref edges into `*_web` (except application wiring) and imports into other contexts with public modules. No web layer is required. Umbrellas include sibling apps.
+- After an edit Claude Code checks the individual file with `mix format --check-formatted`
+  when available. A missing tool or a silent hook cannot confirm success.
+  Use `/validate` on the integrated checkout.
+- `/diagnose <symptom>` — inspect bounded local evidence on demand.
+  No extra service is needed. Mark unavailable signals explicitly.
+- `make ai-test` — run offline regression tests with Git and Node.js.
+  Check local links, Make targets, hooks, delegation and failure cases.
+- `make ai-test-cli` — check dispatch and isolation with an installed
+  Claude CLI and a simulated local provider.
+- `make ai-eval` — summarize the offline suites locally. Only
+  `make ai-eval AI_EVAL_LIVE=1` requests a real model review. This needs
+  a recent Claude CLI with bare-mode credentials and **may incur charges**.
+  It runs one synthetic review in a temporary directory with tools disabled.
+  The USD 0.25 estimated budget can be exceeded. No project source,
+  saved handoff or user prompt is included.
+
+Compare runs in the same mode in the ignored `.ai-evals.jsonl`. A suite
+with skipped checks is incomplete and excluded from the success rate.
+Inspect duration, failures and architecture errors after changing the
+harness. Token, retry, turn and cost fields are null when unavailable.
+Synthetic review scores measure these cases only.
 
 ### Renew context with a handoff
 
@@ -756,7 +787,7 @@ notes in `CLAUDE.md`. Everything else has a dedicated place:
 
 Use the existing files as models, avoid names that clash with built-in
 commands (`/review`, `/init`, `/security-review`, ...) and list new skills
-and commands in `CLAUDE.md`.
+and commands in this manual.
 
 ## 11. Build and publish the production image
 

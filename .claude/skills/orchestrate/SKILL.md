@@ -46,6 +46,14 @@ Reserve the following two read-only modes for explicit requests.
 For both modes retain the task plan, review and reporting steps below.
 Never silently turn a read-only investigation into an implementation.
 
+## Acceptance checks
+
+Give each worker its acceptance criteria and a way to reproduce failure.
+Pass only relevant rules, contracts and prior evidence. Verify each criterion
+on the integrated revision. Record actual results and corrections. For
+recurring issues add a scoped regression test when authorized. Never run
+billed evaluations as part of normal validation.
+
 ## Execution
 
 1. **Choose the pattern.** For a simple change, work directly. For independent work with meaningful context or time savings, use workers. For shared files or unresolved contracts, use pipeline. For competing explanations of a difficult bug, use compare. If a user explicitly selects a pattern, honor it when safe; explain any necessary fallback.
